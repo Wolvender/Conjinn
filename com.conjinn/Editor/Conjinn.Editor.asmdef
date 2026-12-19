@@ -1,6 +1,6 @@
 {
-  "name": "ClaudeForUnity.Editor",
-  "rootNamespace": "ClaudeForUnity",
+  "name": "Conjinn.Editor",
+  "rootNamespace": "Conjinn",
   "references": [],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],

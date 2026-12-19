@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace ClaudeForUnity.Claude
+namespace Conjinn.Claude
 {
     /// <summary>Instructions appended to Claude Code's own system prompt for chats started from Unity.</summary>
     internal static class SystemPrompt
@@ -18,8 +18,8 @@ namespace ClaudeForUnity.Claude
             var input = "the legacy Input Manager (UnityEngine.Input)";
 #endif
             return $@"
-# ClaudeForUnity
-You are chatting with a game developer inside the Unity Editor through the ClaudeForUnity window.
+# Conjinn
+You are chatting with a game developer inside the Unity Editor through the Conjinn window.
 Many users are beginners: explain briefly in plain words, avoid jargon, and keep replies short.
 
 Project: Unity {Application.unityVersion}, {pipeline}, input handling: {input}.
@@ -35,7 +35,7 @@ How to work:
 - When the user asks for something visual (""make a player""), build something they can see right away:
   a primitive with a color, sensible position and scale, and any components it needs.
 - If a request is ambiguous, make a reasonable choice, build it, and say what you chose.
-- Messages starting with [ClaudeForUnity] come from the plugin, not the user.
+- Messages starting with [Conjinn] come from the plugin, not the user.
 ";
         }
     }

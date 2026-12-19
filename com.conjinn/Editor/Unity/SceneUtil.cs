@@ -7,7 +7,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace ClaudeForUnity
+namespace Conjinn
 {
     internal static class SceneUtil
     {

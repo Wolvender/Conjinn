@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
 
-namespace ClaudeForUnity.Mcp
+namespace Conjinn.Mcp
 {
     /// <summary>
     /// A minimal MCP server (Streamable HTTP transport, JSON responses only) hosted inside
@@ -25,7 +25,7 @@ namespace ClaudeForUnity.Mcp
     internal static class McpServer
     {
         const int DefaultPort = 47801;
-        const string TokenKey = "ClaudeForUnity.McpToken";
+        const string TokenKey = "Conjinn.McpToken";
 
         static TcpListener _listener;
         static CancellationTokenSource _cts;
@@ -71,7 +71,7 @@ namespace ClaudeForUnity.Mcp
                 }
                 catch (SocketException) { /* port taken, try the next one */ }
             }
-            if (_listener == null) throw new Exception("ClaudeForUnity: no free port found for the MCP bridge.");
+            if (_listener == null) throw new Exception("Conjinn: no free port found for the MCP bridge.");
 
             _cts = new CancellationTokenSource();
             var token = Token;
@@ -132,7 +132,7 @@ namespace ClaudeForUnity.Mcp
                 }
                 catch (Exception e)
                 {
-                    Debug.LogWarning($"[ClaudeForUnity] MCP request failed: {e.Message}");
+                    Debug.LogWarning($"[Conjinn] MCP request failed: {e.Message}");
                 }
             }
         }

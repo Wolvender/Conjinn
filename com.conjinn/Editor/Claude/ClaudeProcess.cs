@@ -5,13 +5,13 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using ClaudeForUnity.Mcp;
+using Conjinn.Mcp;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
-namespace ClaudeForUnity.Claude
+namespace Conjinn.Claude
 {
     /// <summary>
     /// Runs one turn of the user's own Claude Code CLI ("claude -p") with streaming JSON output,
@@ -20,9 +20,9 @@ namespace ClaudeForUnity.Claude
     /// </summary>
     internal sealed class ClaudeProcess
     {
-        public const string PathPrefKey = "ClaudeForUnity.ClaudePath";
-        public const string ModelPrefKey = "ClaudeForUnity.Model";
-        public const string EffortPrefKey = "ClaudeForUnity.Effort";
+        public const string PathPrefKey = "Conjinn.ClaudePath";
+        public const string ModelPrefKey = "Conjinn.Model";
+        public const string EffortPrefKey = "Conjinn.Effort";
 
         public event Action<string> SessionStarted;          // session id
         public event Action<string> AssistantText;
@@ -47,11 +47,11 @@ namespace ClaudeForUnity.Claude
             {
                 Finished?.Invoke(false,
                     "Couldn't find Claude Code. Install it from https://code.claude.com/docs, sign in once by running `claude` in a terminal, " +
-                    "then press Send again. If it's installed somewhere unusual, set its path in ClaudeForUnity settings.");
+                    "then press Send again. If it's installed somewhere unusual, set its path in Conjinn settings.");
                 return;
             }
 
-            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "ClaudeForUnity"));
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "Conjinn"));
             Directory.CreateDirectory(dir);
             var mcpConfig = Path.Combine(dir, "mcp.json");
             File.WriteAllText(mcpConfig, new JObject
@@ -105,8 +105,8 @@ namespace ClaudeForUnity.Claude
             proc.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
             proc.StandardInput.Close();
 
-            new Thread(() => ReadStderr(proc)) { IsBackground = true, Name = "ClaudeForUnity stderr" }.Start();
-            new Thread(() => ReadStdout(proc)) { IsBackground = true, Name = "ClaudeForUnity stdout" }.Start();
+            new Thread(() => ReadStderr(proc)) { IsBackground = true, Name = "Conjinn stderr" }.Start();
+            new Thread(() => ReadStdout(proc)) { IsBackground = true, Name = "Conjinn stdout" }.Start();
         }
 
         public void Cancel()
@@ -160,7 +160,7 @@ namespace ClaudeForUnity.Claude
                     if (!string.IsNullOrEmpty(sid)) SessionStarted?.Invoke(sid);
                     var unity = (ev["mcp_servers"] as JArray)?.FirstOrDefault(s => (string)s["name"] == "unity");
                     if (unity != null && (string)unity["status"] != "connected")
-                        Debug.LogWarning($"[ClaudeForUnity] Claude Code could not connect to the Unity bridge (status: {unity["status"]}).");
+                        Debug.LogWarning($"[Conjinn] Claude Code could not connect to the Unity bridge (status: {unity["status"]}).");
                     break;
 
                 case "assistant":
@@ -282,7 +282,7 @@ namespace ClaudeForUnity.Claude
                 }
                 else p.Kill();
             }
-            catch (Exception e) { Debug.LogWarning($"[ClaudeForUnity] Could not stop Claude Code: {e.Message}"); }
+            catch (Exception e) { Debug.LogWarning($"[Conjinn] Could not stop Claude Code: {e.Message}"); }
         }
     }
 }

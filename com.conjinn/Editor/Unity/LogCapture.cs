@@ -5,7 +5,7 @@ using UnityEditor;
 using UnityEditor.Compilation;
 using UnityEngine;
 
-namespace ClaudeForUnity
+namespace Conjinn
 {
     /// <summary>Keeps recent console messages and the latest compiler errors so Claude can read them.</summary>
     [InitializeOnLoad]
@@ -53,7 +53,7 @@ namespace ClaudeForUnity
 
         static void OnLog(string condition, string stackTrace, LogType type)
         {
-            if (condition.StartsWith("[ClaudeForUnity]")) return;
+            if (condition.StartsWith("[Conjinn]")) return;
             var entry = $"[{type}] {condition}";
             if (type == LogType.Exception || type == LogType.Error)
                 entry += "\n" + string.Join("\n", (stackTrace ?? "").Split('\n').Take(4));

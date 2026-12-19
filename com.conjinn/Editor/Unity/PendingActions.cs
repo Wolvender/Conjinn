@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Newtonsoft.Json;
 using UnityEditor;
 
-namespace ClaudeForUnity
+namespace Conjinn
 {
     /// <summary>
     /// A script Claude just wrote can't be attached until Unity reloads its assemblies, and
@@ -17,8 +17,8 @@ namespace ClaudeForUnity
 #endif
     internal static class PendingActions
     {
-        const string QueueKey = "ClaudeForUnity.PendingAttach";
-        const string ReportKey = "ClaudeForUnity.PendingReport";
+        const string QueueKey = "Conjinn.PendingAttach";
+        const string ReportKey = "Conjinn.PendingReport";
 
         [Serializable]
         class Attach { public string objectPath; public string typeName; }

@@ -5,17 +5,17 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
-using ClaudeForUnity.Mcp;
+using Conjinn.Mcp;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
-using static ClaudeForUnity.Mcp.ToolRegistry;
-using Tool = ClaudeForUnity.Mcp.Tool; // UnityEditor also has a type named Tool
+using static Conjinn.Mcp.ToolRegistry;
+using Tool = Conjinn.Mcp.Tool; // UnityEditor also has a type named Tool
 
-namespace ClaudeForUnity
+namespace Conjinn
 {
     /// <summary>The tools Claude can call. Every change goes through Undo so Ctrl+Z reverts it.</summary>
 #if UNITY_6000_7_OR_NEWER
@@ -24,7 +24,7 @@ namespace ClaudeForUnity
 #endif
     internal static class UnityTools
     {
-        const string GeneratedFolder = "Assets/ClaudeForUnity";
+        const string GeneratedFolder = "Assets/Conjinn";
 
         public static void Register(Action<Tool> add)
         {
@@ -111,7 +111,7 @@ namespace ClaudeForUnity
                 SetComponentProperties));
 
             add(Sync("set_color",
-                "Give a GameObject's renderer a color by creating a material for it (saved under Assets/ClaudeForUnity/Materials). " +
+                "Give a GameObject's renderer a color by creating a material for it (saved under Assets/Conjinn/Materials). " +
                 "Works with the built-in, URP and HDRP render pipelines.",
                 Obj(new JObject
                 {

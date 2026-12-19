@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Threading.Tasks;
 using UnityEditor;
 
-namespace ClaudeForUnity.Mcp
+namespace Conjinn.Mcp
 {
     /// <summary>
     /// Runs work on Unity's main thread. The MCP server receives requests on a

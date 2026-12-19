@@ -2,15 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using ClaudeForUnity.Claude;
-using ClaudeForUnity.Mcp;
+using Conjinn.Claude;
+using Conjinn.Mcp;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
 
-namespace ClaudeForUnity.UI
+namespace Conjinn.UI
 {
-    public sealed class ClaudeChatWindow : EditorWindow
+    public sealed class ConjinnWindow : EditorWindow
     {
         enum Kind { User, Assistant, Tool, ToolError, Info, Error }
 
@@ -37,11 +37,11 @@ namespace ClaudeForUnity.UI
 
         static readonly string[] Efforts = { "", "low", "medium", "high", "xhigh", "max" };
 
-        [MenuItem("Window/ClaudeForUnity/Chat %#k")]
+        [MenuItem("Window/Conjinn/Chat %#k")]
         public static void Open()
         {
-            var w = GetWindow<ClaudeChatWindow>();
-            w.titleContent = new GUIContent("Claude");
+            var w = GetWindow<ConjinnWindow>();
+            w.titleContent = new GUIContent("Conjinn");
             w.minSize = new Vector2(320, 300);
             w.Show();
         }
@@ -78,7 +78,7 @@ namespace ClaudeForUnity.UI
             var prompt = text;
             if (!string.IsNullOrEmpty(_noteForNextTurn))
             {
-                prompt = $"[ClaudeForUnity] {_noteForNextTurn}\n\n{text}";
+                prompt = $"[Conjinn] {_noteForNextTurn}\n\n{text}";
                 _noteForNextTurn = null;
             }
 
