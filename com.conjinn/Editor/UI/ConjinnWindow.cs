@@ -199,6 +199,8 @@ namespace Conjinn.UI
         const string SetupGuideUrl = "https://code.claude.com/docs/en/setup";
         string _claudePath;
         bool _claudeChecked;
+        string _blenderPath;
+        bool _blenderChecked;
 
         /// <summary>Cached: checking the disk on every repaint is wasteful. "Check again" refreshes it.</summary>
         string ClaudePath
@@ -269,6 +271,16 @@ namespace Conjinn.UI
                 var path = EditorPrefs.GetString(ClaudeProcess.PathPrefKey, "");
                 var newPath = EditorGUILayout.TextField(new GUIContent("Claude Code path", "Leave blank to find it automatically."), path);
                 if (newPath != path) { EditorPrefs.SetString(ClaudeProcess.PathPrefKey, newPath.Trim()); _claudeChecked = false; }
+                var bpath = EditorPrefs.GetString(Conjinn.Blender.BlenderLocator.PathPrefKey, "");
+                var newBPath = EditorGUILayout.TextField(new GUIContent("Blender path", "Leave blank to find it automatically (also in Steam libraries)."), bpath);
+                if (newBPath != bpath) { EditorPrefs.SetString(Conjinn.Blender.BlenderLocator.PathPrefKey, newBPath.Trim()); _blenderChecked = false; }
+                if (!_blenderChecked) { _blenderPath = Conjinn.Blender.BlenderLocator.Find(); _blenderChecked = true; }
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField(_blenderPath != null ? $"Blender: {_blenderPath}" : "Blender not found (optional, for 3D models later)", EditorStyles.miniLabel);
+                    if (GUILayout.Button("Find again", EditorStyles.miniButton, GUILayout.Width(80))) _blenderChecked = false;
+                }
+
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     UpdateChecker.Enabled = EditorGUILayout.Toggle(new GUIContent("Check for updates", "Asks GitHub once a day whether a newer Conjinn exists."), UpdateChecker.Enabled);

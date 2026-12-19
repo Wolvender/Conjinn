@@ -130,6 +130,11 @@ namespace Conjinn.Mcp
                     if (reply == null) await Respond(stream, 202, null);
                     else await Respond(stream, 200, reply.ToString(Formatting.None));
                 }
+                catch (Exception e) when (e is IOException || e is SocketException || e is ObjectDisposedException)
+                {
+                    // Claude Code closed the connection (normal at the end of a turn, or when it
+                    // drops a stream it doesn't need). Nothing went wrong; don't alarm the user.
+                }
                 catch (Exception e)
                 {
                     Debug.LogWarning($"[Conjinn] MCP request failed: {e.Message}");
