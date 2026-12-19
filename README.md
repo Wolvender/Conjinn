@@ -21,7 +21,10 @@ Claude Code can already build Unity projects, but most people don't know that, a
 
 ## Quick start (about 5 minutes)
 
-You need **Unity** (tested on 6.7; 2022.3 or newer should work) and a **Claude account** (claude.ai).
+You need:
+- **Unity** (tested on 6.7; 2022.3 or newer should work)
+- **A paid Claude plan: Pro or higher** (Pro, Max, Ultra, Team or Enterprise). The free Claude plan doesn't include Claude Code. Alternatively, sign Claude Code in with a pay-as-you-go [Claude Console](https://platform.claude.com) account.
+- **Git** (for installing from GitHub; see step 2)
 
 ### 1. Install Claude Code (once per computer)
 
@@ -62,7 +65,7 @@ If Claude Code isn't installed yet, the Conjinn window shows these setup steps f
 
 ### Costs
 
-Conjinn is free. Claude's work uses your own Claude plan's usage limits, the same as using Claude Code directly.
+Conjinn itself is free. It needs a Claude Pro plan or higher (or a Claude Console account), and Claude's work counts toward that plan's usage limits, the same as using Claude Code directly.
 ## How it works
 
 ```
