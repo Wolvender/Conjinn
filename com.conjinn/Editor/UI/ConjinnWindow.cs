@@ -183,8 +183,57 @@ namespace Conjinn.UI
             HandleEnterKey();
             DrawToolbar();
             if (_showSettings) DrawSettings();
+            if (ClaudePath == null) { DrawSetup(); return; }
             DrawMessages();
             DrawInput();
+        }
+
+        // ---------------- first-run setup ----------------
+
+        const string SetupGuideUrl = "https://code.claude.com/docs/en/setup";
+        string _claudePath;
+        bool _claudeChecked;
+
+        /// <summary>Cached: checking the disk on every repaint is wasteful. "Check again" refreshes it.</summary>
+        string ClaudePath
+        {
+            get
+            {
+                if (!_claudeChecked) { _claudePath = ClaudeProcess.FindClaude(); _claudeChecked = true; }
+                return _claudePath;
+            }
+        }
+
+        void DrawSetup()
+        {
+            bool windows = Application.platform == RuntimePlatform.WindowsEditor;
+            // Official installer commands from code.claude.com/docs/en/setup (verified 2026-12-19).
+            string command = windows
+                ? "irm https://claude.ai/install.ps1 | iex"
+                : "curl -fsSL https://claude.ai/install.sh | bash";
+
+            GUILayout.Space(8);
+            GUILayout.Label("Welcome to Conjinn! One-time setup", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox(
+                "Conjinn uses Claude Code, Anthropic's free command-line app, with your own Claude account. " +
+                "It isn't installed on this computer yet. Setup takes about two minutes.", MessageType.Info);
+
+            GUILayout.Label($"1. Open {(windows ? "PowerShell (press Start, type PowerShell)" : "Terminal")} and run:", _bubble);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.SelectableLabel(command, EditorStyles.textField, GUILayout.Height(EditorGUIUtility.singleLineHeight + 4));
+                if (GUILayout.Button("Copy", GUILayout.Width(60))) EditorGUIUtility.systemCopyBuffer = command;
+            }
+            GUILayout.Label("2. When it finishes, type  claude  and press Enter, then sign in with your Claude account in the browser.", _bubble);
+            GUILayout.Label("3. Come back here and press Check again.", _bubble);
+
+            GUILayout.Space(6);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Check again", GUILayout.Height(28))) _claudeChecked = false;
+                if (GUILayout.Button("Open the official install guide", GUILayout.Height(28))) Application.OpenURL(SetupGuideUrl);
+            }
+            GUILayout.Label("Already installed somewhere unusual? Open Settings above and set the Claude Code path.", EditorStyles.centeredGreyMiniLabel);
         }
 
         void DrawToolbar()
@@ -215,9 +264,8 @@ namespace Conjinn.UI
 
                 var path = EditorPrefs.GetString(ClaudeProcess.PathPrefKey, "");
                 var newPath = EditorGUILayout.TextField(new GUIContent("Claude Code path", "Leave blank to find it automatically."), path);
-                if (newPath != path) EditorPrefs.SetString(ClaudeProcess.PathPrefKey, newPath.Trim());
-                var found = ClaudeProcess.FindClaude();
-                EditorGUILayout.LabelField(found != null ? $"Using: {found}" : "Claude Code not found — install it from code.claude.com/docs",
+                if (newPath != path) { EditorPrefs.SetString(ClaudeProcess.PathPrefKey, newPath.Trim()); _claudeChecked = false; }
+                EditorGUILayout.LabelField(ClaudePath != null ? $"Using: {ClaudePath}" : "Claude Code not found (see setup steps below)",
                     EditorStyles.miniLabel);
             }
         }

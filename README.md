@@ -4,7 +4,7 @@
 
 Chat with Claude **inside the Unity Editor**. Say *"make a player I can move with WASD"* and watch it appear in your scene: the GameObject, its color, its components, and the C# script, all built live.
 
-> **Status: early prototype (v0.1).** Not yet tested in a real Unity Editor. Expect rough edges.
+> **Status: early prototype (v0.1).** Working in Unity 6.7 on Windows. Other versions and macOS/Linux are untested so far. Expect rough edges, and please report what you find.
 
 ## Why
 
@@ -19,21 +19,50 @@ Claude Code can already build Unity projects, but most people don't know that, a
 - **Uses your own Claude account** through your Claude Code installation. No API key goes into Unity.
 - **Safe by default:** Claude's file tools are read-only; every change goes through Unity's Undo system.
 
-## Requirements
+## Quick start (about 5 minutes)
 
-- Unity 2022.3 or newer
-- [Claude Code](https://code.claude.com/docs) installed and signed in (run `claude` once in a terminal and log in)
+You need **Unity** (tested on 6.7; 2022.3 or newer should work) and a **Claude account** (claude.ai).
 
-## Install
+### 1. Install Claude Code (once per computer)
 
-In Unity: **Window → Package Manager → + → Add package from git URL…** and paste:
+Claude Code is Anthropic's command-line app. Conjinn uses it so that Claude runs on your own account.
 
-```
-https://github.com/Wolvender/Conjinn.git?path=com.conjinn
-```
+- **Windows:** press Start, type **PowerShell**, open it, and paste:
+  ```
+  irm https://claude.ai/install.ps1 | iex
+  ```
+- **macOS / Linux:** open **Terminal** and paste:
+  ```
+  curl -fsSL https://claude.ai/install.sh | bash
+  ```
 
-(For local development: **Add package from disk…** and pick `com.conjinn/package.json`.)
+Then type `claude`, press Enter, and sign in with your Claude account in the browser window that opens. You can close the terminal afterwards.
+(Stuck? See the [official install guide](https://code.claude.com/docs/en/setup).)
 
+### 2. Add Conjinn to your Unity project
+
+1. In Unity, open **Window → Package Manager**.
+2. Click **+** (top left) → **Add package from git URL…**
+3. Paste this and click **Add**:
+   ```
+   https://github.com/Wolvender/Conjinn.git?path=com.conjinn
+   ```
+
+> If Unity says it can't find Git, install [Git](https://git-scm.com/downloads) and restart Unity. Or [download the ZIP](https://github.com/Wolvender/Conjinn/archive/refs/heads/main.zip), unzip it, and use **+ → Add package from disk…** to pick `com.conjinn/package.json`.
+
+### 3. Start building
+
+Press **Ctrl+Shift+K** (or **Window → Conjinn → Chat**) and type something like:
+
+> make a red cube called Player and put it on a floor
+
+Changes appear in your scene right away. Press **Ctrl+Z** once to undo everything from Claude's last reply.
+
+If Claude Code isn't installed yet, the Conjinn window shows these setup steps for you, including a button to copy the install command.
+
+### Costs
+
+Conjinn is free. Claude's work uses your own Claude plan's usage limits, the same as using Claude Code directly.
 ## How it works
 
 ```
