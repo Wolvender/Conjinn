@@ -46,12 +46,17 @@ namespace Conjinn.UI
             w.Show();
         }
 
+        // Also under Tools, for people who look there first instead of using the shortcut.
+        [MenuItem("Tools/Conjinn/Open Chat", priority = 0)]
+        static void OpenFromTools() => Open();
+
         bool Busy => _claude != null && _claude.IsRunning;
 
         void OnEnable()
         {
             ToolRegistry.ToolCalled += OnToolCalled;
             EditorApplication.update += PollPending;
+            UpdateChecker.CheckIfDue();
         }
 
         void OnDisable()
@@ -183,6 +188,7 @@ namespace Conjinn.UI
             HandleEnterKey();
             DrawToolbar();
             if (_showSettings) DrawSettings();
+            DrawUpdateBanner();
             if (ClaudePath == null) { DrawSetup(); return; }
             DrawMessages();
             DrawInput();
@@ -252,9 +258,7 @@ namespace Conjinn.UI
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                var model = EditorPrefs.GetString(ClaudeProcess.ModelPrefKey, "");
-                var newModel = EditorGUILayout.TextField(new GUIContent("Model", "Blank uses your Claude Code default. Examples: opus, sonnet, haiku."), model);
-                if (newModel != model) EditorPrefs.SetString(ClaudeProcess.ModelPrefKey, newModel.Trim());
+                DrawModelPicker();
 
                 var effort = EditorPrefs.GetString(ClaudeProcess.EffortPrefKey, "");
                 int idx = Mathf.Max(0, Array.IndexOf(Efforts, effort));
@@ -265,8 +269,58 @@ namespace Conjinn.UI
                 var path = EditorPrefs.GetString(ClaudeProcess.PathPrefKey, "");
                 var newPath = EditorGUILayout.TextField(new GUIContent("Claude Code path", "Leave blank to find it automatically."), path);
                 if (newPath != path) { EditorPrefs.SetString(ClaudeProcess.PathPrefKey, newPath.Trim()); _claudeChecked = false; }
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    UpdateChecker.Enabled = EditorGUILayout.Toggle(new GUIContent("Check for updates", "Asks GitHub once a day whether a newer Conjinn exists."), UpdateChecker.Enabled);
+                    using (new EditorGUI.DisabledScope(!UpdateChecker.Enabled))
+                        if (GUILayout.Button("Check now", EditorStyles.miniButton, GUILayout.Width(80))) UpdateChecker.CheckIfDue(force: true);
+                }
                 EditorGUILayout.LabelField(ClaudePath != null ? $"Using: {ClaudePath}" : "Claude Code not found (see setup steps below)",
                     EditorStyles.miniLabel);
+            }
+        }
+
+        void DrawUpdateBanner()
+        {
+            if (!UpdateChecker.UpdateAvailable) return;
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+            {
+                GUILayout.Label(UpdateChecker.IsUpdating ? "Updating Conjinn…" : "A new version of Conjinn is available.", EditorStyles.wordWrappedLabel);
+                using (new EditorGUI.DisabledScope(Busy || UpdateChecker.IsUpdating))
+                    if (GUILayout.Button("Update now", GUILayout.Width(90))) UpdateChecker.UpdateNow();
+            }
+        }
+
+        // Claude Code model aliases always point at the latest model of each family.
+        static readonly string[] ModelValues = { "", "opus", "sonnet", "haiku", "fable" };
+        static readonly string[] ModelLabels =
+        {
+            "Default (your Claude Code setting)",
+            "Opus: strongest all-rounder",
+            "Sonnet: fast, uses less of your plan",
+            "Haiku: fastest, for simple tasks",
+            "Fable: most capable, uses the most",
+            "Custom…",
+        };
+        [SerializeField] bool _customModel;
+
+        void DrawModelPicker()
+        {
+            var model = EditorPrefs.GetString(ClaudeProcess.ModelPrefKey, "");
+            int idx = Array.IndexOf(ModelValues, model);
+            if (idx < 0 || _customModel) idx = ModelLabels.Length - 1; // stored value isn't a known alias
+
+            int newIdx = EditorGUILayout.Popup(new GUIContent("Model", "Which Claude model answers. Applies from your next message."), idx, ModelLabels);
+            if (newIdx != idx)
+            {
+                _customModel = newIdx == ModelLabels.Length - 1;
+                if (!_customModel) EditorPrefs.SetString(ClaudeProcess.ModelPrefKey, ModelValues[newIdx]);
+            }
+
+            if (newIdx == ModelLabels.Length - 1)
+            {
+                var typed = EditorGUILayout.TextField(new GUIContent("Model name", "A full model name, e.g. claude-opus-5-5."), model);
+                if (typed != model) EditorPrefs.SetString(ClaudeProcess.ModelPrefKey, typed.Trim());
             }
         }
 
