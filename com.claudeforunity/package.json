@@ -1,0 +1,12 @@
+{
+  "name": "com.claudeforunity",
+  "version": "0.1.0",
+  "displayName": "ClaudeForUnity",
+  "description": "Chat with Claude inside the Unity Editor. Claude builds your scene live — GameObjects, components, materials and scripts — using your own Claude Code installation. Every change is undoable.",
+  "unity": "2022.3",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  },
+  "keywords": ["claude", "ai", "assistant", "mcp", "editor"],
+  "license": "MIT"
+}

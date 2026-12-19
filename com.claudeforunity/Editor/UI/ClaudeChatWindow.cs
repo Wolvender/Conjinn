@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using ClaudeForUnity.Claude;
+using ClaudeForUnity.Mcp;
+using Newtonsoft.Json.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace ClaudeForUnity.UI
+{
+    public sealed class ClaudeChatWindow : EditorWindow
+    {
+        enum Kind { User, Assistant, Tool, ToolError, Info, Error }
+
+        [Serializable]
+        class Entry
+        {
+            public Kind kind;
+            public string text;
+        }
+
+        // Serialized fields survive script reloads, so the conversation stays visible.
+        [SerializeField] List<Entry> _entries = new List<Entry>();
+        [SerializeField] string _input = "";
+        [SerializeField] string _sessionId;
+        [SerializeField] string _noteForNextTurn;
+        [SerializeField] bool _showSettings;
+        [SerializeField] Vector2 _scroll;
+
+        ClaudeProcess _claude;
+        int _undoGroup = -1;
+        bool _reloadLocked;
+        bool _scrollToBottom;
+        GUIStyle _bubble, _toolStyle, _infoStyle, _header;
+
+        static readonly string[] Efforts = { "", "low", "medium", "high", "xhigh", "max" };
+
+        [MenuItem("Window/ClaudeForUnity/Chat %#k")]
+        public static void Open()
+        {
+            var w = GetWindow<ClaudeChatWindow>();
+            w.titleContent = new GUIContent("Claude");
+            w.minSize = new Vector2(320, 300);
+            w.Show();
+        }
+
+        bool Busy => _claude != null && _claude.IsRunning;
+
+        void OnEnable()
+        {
+            ToolRegistry.ToolCalled += OnToolCalled;
+            EditorApplication.update += PollPending;
+        }
+
+        void OnDisable()
+        {
+            ToolRegistry.ToolCalled -= OnToolCalled;
+            EditorApplication.update -= PollPending;
+            if (Busy) _claude.Cancel();
+            EndTurn();
+        }
+
+        // ---------------- turn lifecycle ----------------
+
+        void Send()
+        {
+            var text = _input.Trim();
+            if (text.Length == 0 || Busy) return;
+            if (EditorApplication.isPlaying)
+                Add(Kind.Info, "Note: you're in Play mode, so changes will be lost when you stop playing.");
+
+            _input = "";
+            GUI.FocusControl(null);
+            Add(Kind.User, text);
+
+            var prompt = text;
+            if (!string.IsNullOrEmpty(_noteForNextTurn))
+            {
+                prompt = $"[ClaudeForUnity] {_noteForNextTurn}\n\n{text}";
+                _noteForNextTurn = null;
+            }
+
+            // One undo group per turn: Ctrl+Z reverts everything Claude did for this message.
+            Undo.IncrementCurrentGroup();
+            _undoGroup = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName("Claude: " + (text.Length > 40 ? text.Substring(0, 40) + "…" : text));
+
+            // Hold off script reloads while Claude works; a reload would cut the connection mid-turn.
+            if (!_reloadLocked) { EditorApplication.LockReloadAssemblies(); _reloadLocked = true; }
+
+            _claude = new ClaudeProcess();
+            _claude.SessionStarted += id => _sessionId = id;
+            _claude.AssistantText += t => Add(Kind.Assistant, t);
+            _claude.BuiltinToolUsed += (name, input) => Add(Kind.Tool, $"{name} {Describe(input)}");
+            _claude.Finished += OnFinished;
+            _claude.Start(prompt, _sessionId);
+        }
+
+        void OnFinished(bool success, string error)
+        {
+            if (!success && !string.IsNullOrEmpty(error))
+            {
+                // A session that no longer exists (e.g. deleted) shouldn't block every future message.
+                if (error.IndexOf("No conversation found", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    _sessionId = null;
+                    error += "\nStarted a new conversation; please send your message again.";
+                }
+                Add(error == "Stopped." ? Kind.Info : Kind.Error, error);
+            }
+            EndTurn();
+        }
+
+        void EndTurn()
+        {
+            if (_undoGroup >= 0)
+            {
+                Undo.CollapseUndoOperations(_undoGroup);
+                _undoGroup = -1;
+            }
+            if (_reloadLocked)
+            {
+                _reloadLocked = false;
+                EditorApplication.UnlockReloadAssemblies();
+                // Picks up scripts Claude wrote; triggers the reload that lets queued components attach.
+                AssetDatabase.Refresh();
+            }
+            Repaint();
+        }
+
+        void NewChat()
+        {
+            if (Busy) return;
+            _entries.Clear();
+            _sessionId = null;
+            _noteForNextTurn = null;
+        }
+
+        // ---------------- events ----------------
+
+        void OnToolCalled(string name, JObject args, string result, bool isError)
+        {
+            Add(isError ? Kind.ToolError : Kind.Tool, result);
+        }
+
+        void PollPending()
+        {
+            var report = PendingActions.TakeReport();
+            if (report.Count == 0) return;
+            foreach (var r in report) Add(Kind.Info, r);
+            _noteForNextTurn = "After your last turn, Unity reloaded scripts: " + string.Join(" ", report);
+        }
+
+        void Add(Kind kind, string text)
+        {
+            _entries.Add(new Entry { kind = kind, text = text });
+            _scrollToBottom = true;
+            Repaint();
+        }
+
+        static string Describe(JObject input)
+        {
+            var v = input["file_path"] ?? input["pattern"] ?? input["path"];
+            return v != null ? v.ToString() : "";
+        }
+
+        // ---------------- drawing ----------------
+
+        void InitStyles()
+        {
+            if (_bubble != null) return;
+            _bubble = new GUIStyle(EditorStyles.label) { wordWrap = true, richText = true, padding = new RectOffset(8, 8, 6, 6) };
+            _toolStyle = new GUIStyle(EditorStyles.miniLabel) { wordWrap = true, richText = false, padding = new RectOffset(18, 8, 1, 1) };
+            _infoStyle = new GUIStyle(EditorStyles.miniLabel) { wordWrap = true, fontStyle = FontStyle.Italic, padding = new RectOffset(8, 8, 2, 2) };
+            _header = new GUIStyle(EditorStyles.miniBoldLabel) { padding = new RectOffset(8, 8, 6, 0) };
+        }
+
+        void OnGUI()
+        {
+            InitStyles();
+            HandleEnterKey();
+            DrawToolbar();
+            if (_showSettings) DrawSettings();
+            DrawMessages();
+            DrawInput();
+        }
+
+        void DrawToolbar()
+        {
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+            {
+                using (new EditorGUI.DisabledScope(Busy))
+                    if (GUILayout.Button("New chat", EditorStyles.toolbarButton, GUILayout.Width(70))) NewChat();
+                GUILayout.FlexibleSpace();
+                if (Busy) GUILayout.Label("Claude is working…", EditorStyles.miniLabel);
+                _showSettings = GUILayout.Toggle(_showSettings, "Settings", EditorStyles.toolbarButton, GUILayout.Width(65));
+            }
+        }
+
+        void DrawSettings()
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                var model = EditorPrefs.GetString(ClaudeProcess.ModelPrefKey, "");
+                var newModel = EditorGUILayout.TextField(new GUIContent("Model", "Blank uses your Claude Code default. Examples: opus, sonnet, haiku."), model);
+                if (newModel != model) EditorPrefs.SetString(ClaudeProcess.ModelPrefKey, newModel.Trim());
+
+                var effort = EditorPrefs.GetString(ClaudeProcess.EffortPrefKey, "");
+                int idx = Mathf.Max(0, Array.IndexOf(Efforts, effort));
+                int newIdx = EditorGUILayout.Popup(new GUIContent("Effort", "How hard Claude thinks. Blank uses the default."), idx,
+                    Efforts.Select(e => e == "" ? "(default)" : e).ToArray());
+                if (newIdx != idx) EditorPrefs.SetString(ClaudeProcess.EffortPrefKey, Efforts[newIdx]);
+
+                var path = EditorPrefs.GetString(ClaudeProcess.PathPrefKey, "");
+                var newPath = EditorGUILayout.TextField(new GUIContent("Claude Code path", "Leave blank to find it automatically."), path);
+                if (newPath != path) EditorPrefs.SetString(ClaudeProcess.PathPrefKey, newPath.Trim());
+                var found = ClaudeProcess.FindClaude();
+                EditorGUILayout.LabelField(found != null ? $"Using: {found}" : "Claude Code not found — install it from code.claude.com/docs",
+                    EditorStyles.miniLabel);
+            }
+        }
+
+        void DrawMessages()
+        {
+            _scroll = EditorGUILayout.BeginScrollView(_scroll);
+            if (_entries.Count == 0)
+            {
+                EditorGUILayout.HelpBox(
+                    "Ask Claude to build something, for example:\n" +
+                    "• \"Make a player capsule that I can move with WASD\"\n" +
+                    "• \"Add a floor and some colorful obstacles\"\n" +
+                    "• \"Why is my player falling through the ground?\"\n\n" +
+                    "Changes appear live. Press Ctrl+Z to undo everything from Claude's last reply.",
+                    MessageType.None);
+            }
+
+            float width = position.width - 24;
+            foreach (var e in _entries)
+            {
+                switch (e.kind)
+                {
+                    case Kind.User:
+                        GUILayout.Label("You", _header);
+                        Selectable(e.text, _bubble, width);
+                        break;
+                    case Kind.Assistant:
+                        GUILayout.Label("Claude", _header);
+                        Selectable(Markdown(e.text), _bubble, width);
+                        break;
+                    case Kind.Tool:
+                        Selectable("✓ " + e.text, _toolStyle, width);
+                        break;
+                    case Kind.ToolError:
+                        Selectable("✗ " + e.text, _toolStyle, width);
+                        break;
+                    case Kind.Info:
+                        Selectable(e.text, _infoStyle, width);
+                        break;
+                    case Kind.Error:
+                        EditorGUILayout.HelpBox(e.text, MessageType.Error);
+                        break;
+                }
+            }
+            EditorGUILayout.EndScrollView();
+            if (_scrollToBottom && Event.current.type == EventType.Repaint)
+            {
+                _scroll.y = float.MaxValue;
+                _scrollToBottom = false;
+                Repaint();
+            }
+        }
+
+        static void Selectable(string text, GUIStyle style, float width)
+        {
+            var h = style.CalcHeight(new GUIContent(text), width);
+            EditorGUILayout.SelectableLabel(text, style, GUILayout.Height(h));
+        }
+
+        void DrawInput()
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUI.SetNextControlName("ClaudeInput");
+                _input = EditorGUILayout.TextArea(_input, EditorStyles.textArea, GUILayout.MinHeight(40), GUILayout.ExpandWidth(true));
+                using (new EditorGUILayout.VerticalScope(GUILayout.Width(60)))
+                {
+                    if (Busy)
+                    {
+                        if (GUILayout.Button("Stop", GUILayout.Height(40))) _claude.Cancel();
+                    }
+                    else
+                    {
+                        using (new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(_input)))
+                            if (GUILayout.Button("Send", GUILayout.Height(40))) Send();
+                    }
+                }
+            }
+            GUILayout.Label("Enter to send · Shift+Enter for a new line", EditorStyles.centeredGreyMiniLabel);
+        }
+
+        void HandleEnterKey()
+        {
+            var e = Event.current;
+            if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && !e.shift
+                && GUI.GetNameOfFocusedControl() == "ClaudeInput")
+            {
+                e.Use();
+                Send();
+            }
+        }
+
+        /// <summary>Very small Markdown subset for IMGUI rich text: **bold**, `code`, # headings.</summary>
+        static string Markdown(string s)
+        {
+            s = s.Replace("<", "<\u200B"); // stop C# generics like List<int> being read as rich-text tags
+            s = Regex.Replace(s, @"^#{1,6}\s*(.+)$", "<b>$1</b>", RegexOptions.Multiline);
+            s = Regex.Replace(s, @"\*\*(.+?)\*\*", "<b>$1</b>");
+            s = Regex.Replace(s, @"`([^`\n]+)`", "<color=#8fc6ff>$1</color>");
+            return s;
+        }
+    }
+}

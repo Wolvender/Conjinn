@@ -1,0 +1,18 @@
+# Spike output
+spikes/*.log
+spikes/system prompt.md
+
+# Unity test project (if created inside this repo)
+TestProject/[Ll]ibrary/
+TestProject/[Tt]emp/
+TestProject/[Oo]bj/
+TestProject/[Ll]ogs/
+TestProject/[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vs/
+.idea/
