@@ -37,6 +37,21 @@ if not objs:
 bpy.ops.export_scene.fbx(filepath=out_path, object_types={'MESH', 'ARMATURE', 'EMPTY'},
     apply_scale_options='FBX_SCALE_ALL', bake_space_transform=True,
     axis_forward='-Z', axis_up='Y', path_mode='COPY', embed_textures=True)
+import json
+def _inp(b, *names):
+    for n in names:
+        if n in b.inputs: return b.inputs[n].default_value
+    return None
+mats = {}
+for m in bpy.data.materials:
+    if not m.use_nodes: continue
+    b = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if b is None: continue
+    em = _inp(b, 'Emission Color', 'Emission')
+    mats[m.name] = {'metallic': float(_inp(b, 'Metallic') or 0), 'roughness': float(_inp(b, 'Roughness') if _inp(b, 'Roughness') is not None else 0.5),
+        'emission': [float(x) for x in em][:3] if em is not None else [0, 0, 0],
+        'emission_strength': float(_inp(b, 'Emission Strength') or 0)}
+with open(out_path + '.materials.json', 'w') as f: json.dump(mats, f)
 print('CONJINN_OK', len(objs))
 ";
 
@@ -135,6 +150,9 @@ print('CONJINN_OK', len(objs))
             File.Copy(builtFbx, assetPath, true);
             AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
 
+            try { ExtractAndTuneMaterials(assetPath, builtFbx + ".materials.json"); }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("[Conjinn] Could not extract materials: " + e.Message); }
+
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
             if (model == null) throw new ToolException($"Wrote {assetPath} but Unity could not import it as a model.");
 
@@ -149,6 +167,52 @@ print('CONJINN_OK', len(objs))
                 msg += $" Added '{go.name}' to the scene at {go.transform.position}.";
             }
             return msg;
+        }
+
+        /// <summary>
+        /// FBX doesn't carry Blender's metallic/roughness/emission, and imported materials are read-only. So pull the
+        /// materials out next to the model as real .mat assets and apply the values from Blender's Principled BSDF.
+        /// </summary>
+        static void ExtractAndTuneMaterials(string assetPath, string jsonFile)
+        {
+            if (!File.Exists(jsonFile)) return;
+            var info = JObject.Parse(File.ReadAllText(jsonFile));
+            var matDir = (Path.GetDirectoryName(assetPath) ?? "Assets").Replace('\\', '/') + "/Materials";
+            EnsureFolder(matDir);
+
+            var importer = AssetImporter.GetAtPath(assetPath) as ModelImporter;
+            if (importer == null) return;
+            var prefix = Path.GetFileNameWithoutExtension(assetPath) + "_";
+
+            // Materials still embedded in the model get extracted (once); later re-imports reuse the extracted ones.
+            foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(assetPath))
+            {
+                if (!(sub is Material m)) continue;
+                var target = AssetDatabase.GenerateUniqueAssetPath($"{matDir}/{prefix}{m.name}.mat");
+                var err = AssetDatabase.ExtractAsset(m, target);
+                if (!string.IsNullOrEmpty(err)) UnityEngine.Debug.LogWarning("[Conjinn] " + err);
+            }
+            AssetDatabase.WriteImportSettingsIfDirty(assetPath);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+
+            foreach (var kv in importer.GetExternalObjectMap())
+            {
+                if (!(kv.Value is Material mat) || kv.Key.type != typeof(Material)) continue;
+                if (!(info[kv.Key.name] is JObject p)) continue;
+                float metallic = (float?)p["metallic"] ?? 0f, rough = (float?)p["roughness"] ?? 0.5f;
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 1f - rough);      // URP / HDRP
+                if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 1f - rough);      // Built-in Standard
+                var e = p["emission"] as JArray; float strength = (float?)p["emission_strength"] ?? 0f;
+                if (e != null && e.Count >= 3 && strength > 0f && mat.HasProperty("_EmissionColor"))
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+                    mat.SetColor("_EmissionColor", new Color((float)e[0], (float)e[1], (float)e[2]) * strength);
+                }
+                EditorUtility.SetDirty(mat);
+            }
+            AssetDatabase.SaveAssets();
         }
 
         static void EnsureFolder(string folder)

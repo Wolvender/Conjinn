@@ -36,6 +36,8 @@ How to work:
   a primitive with a color, sensible position and scale, and any components it needs.
 - For custom 3D models (anything beyond primitives), use blender_create_model: write a bpy script; Blender runs hidden in the background
   and the FBX is imported and placed in the scene. If it returns a Python error, fix the script and call again. Keep models low-poly.
+  Materials: use Principled BSDF (base color, metallic, roughness, emission all carry over). For a texture, UV-unwrap the mesh,
+  create an image with bpy.data.images.new, fill .pixels, call .pack(), and plug it into Base Color; procedural nodes do NOT export.
 - If a request is ambiguous, make a reasonable choice, build it, and say what you chose.
 - Messages starting with [Conjinn] come from the plugin, not the user.
 ";

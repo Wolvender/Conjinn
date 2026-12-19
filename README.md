@@ -81,6 +81,8 @@ Conjinn can build custom 3D models (not just cubes and spheres) with [Blender](h
 Tips:
 - Mention the shape and style you want (low-poly, stylised, ...). Simple objects work best.
 - If Blender's script fails, Claude sees the error and retries by itself.
+- Materials carry over: colors, metallic, roughness, glow (emission) and image textures. They are extracted next to the model as editable `.mat` files in a `Materials` folder. Fully metallic, very smooth surfaces mirror their surroundings, so they can look see-through against an empty sky; add a room or a skybox, or ask for slightly rougher metal.
+- Glow is emission only. For a real halo, add a Bloom effect to your scene.
 - The result is a normal FBX in `Assets/` (default `Assets/Models/`), and one Ctrl+Z removes it from the scene again.
 
 Setup: install Blender (official installer or Steam). Conjinn finds it automatically, including in Steam libraries on other drives. If it can't, set **Blender path** in the Conjinn window's settings. Tested with Blender 5.3 on Windows.
