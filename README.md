@@ -12,7 +12,7 @@ Claude Code can already build Unity projects, but most people don't know that, a
 
 ## Features
 
-- **Chat window in the editor** (`Window → Conjinn → Chat`, or `Ctrl+Shift+K`).
+- **Chat window in the editor:** open it from `Tools → Conjinn → Open Chat` (also under `Window → Conjinn → Chat`, or press `Ctrl+Shift+K`).
 - **Live scene building:** create, move, rename and delete GameObjects; add and configure components; color objects (Built-in, URP and HDRP).
 - **Writes scripts and fixes its own compile errors**, then attaches them for you.
 - **One Ctrl+Z undoes Claude's whole reply.**
@@ -56,7 +56,7 @@ Then type `claude`, press Enter, and sign in with your Claude account in the bro
 
 ### 3. Start building
 
-Press **Ctrl+Shift+K** (or **Window → Conjinn → Chat**) and type something like:
+Open **Tools → Conjinn → Open Chat** (or press **Ctrl+Shift+K**) and type something like:
 
 > make a red cube called Player and put it on a floor
 
