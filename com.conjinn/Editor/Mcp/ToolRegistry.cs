@@ -33,6 +33,7 @@ namespace Conjinn.Mcp
         static ToolRegistry()
         {
             UnityTools.Register(Add);
+            Conjinn.Blender.BlenderTools.Register(Add);
         }
 
         static void Add(Tool tool) => Tools[tool.Name] = tool;

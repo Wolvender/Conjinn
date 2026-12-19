@@ -4,7 +4,7 @@
 
 Chat with Claude **inside the Unity Editor**. Say *"make a player I can move with WASD"* and watch it appear in your scene: the GameObject, its color, its components, and the C# script, all built live.
 
-> **Status: early prototype (v0.1).** Working in Unity 6.6 and 6.7 on Windows. Other versions and macOS/Linux are untested so far. Expect rough edges, and please report what you find.
+> **Status: early prototype (v0.1).** Working in Unity 6.6 and 6.7 on Windows. Blender modeling is brand new and so far only lightly tested. Other versions and macOS/Linux are untested so far. Expect rough edges, and please report what you find.
 
 ## Why
 
@@ -14,6 +14,7 @@ Claude Code can already build Unity projects, but most people don't know that, a
 
 - **Chat window in the editor:** open it from `Tools → Conjinn → Open Chat` (also under `Window → Conjinn → Chat`, or press `Ctrl+Shift+K`).
 - **Live scene building:** create, move, rename and delete GameObjects; add and configure components; color objects (Built-in, URP and HDRP).
+- **Models in Blender for you:** ask for a custom 3D model *and say it should be made in Blender*. Conjinn runs Blender hidden in the background, so you never open it, and the model lands in your scene. See [Modeling with Blender](#modeling-with-blender).
 - **Writes scripts and fixes its own compile errors**, then attaches them for you.
 - **One Ctrl+Z undoes Claude's whole reply.**
 - **Uses your own Claude account** through your Claude Code installation. No API key goes into Unity.
@@ -67,6 +68,23 @@ If Claude Code isn't installed yet, the Conjinn window shows these setup steps f
 ### Costs
 
 Conjinn itself is free. It needs a Claude Pro plan or higher (or a Claude Console account), and Claude's work counts toward that plan's usage limits, the same as using Claude Code directly.
+## Modeling with Blender
+
+Conjinn can build custom 3D models (not just cubes and spheres) with [Blender](https://www.blender.org/), which is free. Claude writes a Blender Python script, runs Blender hidden in the background, exports an FBX, imports it into your project under `Assets/` and places it in the open scene. You never have to open Blender.
+
+**Important: say "in Blender" in your prompt.** Without it, Claude will build from Unity primitives (cubes, spheres, ...) instead. For example:
+
+> model a low-poly crate in Blender and put it in the scene
+
+> make a stylised heart pickup in Blender
+
+Tips:
+- Mention the shape and style you want (low-poly, stylised, ...). Simple objects work best.
+- If Blender's script fails, Claude sees the error and retries by itself.
+- The result is a normal FBX in `Assets/` (default `Assets/Models/`), and one Ctrl+Z removes it from the scene again.
+
+Setup: install Blender (official installer or Steam). Conjinn finds it automatically, including in Steam libraries on other drives. If it can't, set **Blender path** in the Conjinn window's settings. Tested with Blender 5.3 on Windows.
+
 ## How it works
 
 ```
@@ -95,6 +113,7 @@ Chat window ──runs──▶ claude -p (your Claude Code, your login)
 | `create_script` / `wait_for_compilation` | Write C# and get compiler errors back |
 | `read_console` | Recent Console logs and errors |
 | `save_scene` | Save open scenes |
+| `blender_create_model` | Models an object with a Blender Python script (Blender runs hidden), imports the FBX and places it in the scene |
 
 ## Contributing
 
