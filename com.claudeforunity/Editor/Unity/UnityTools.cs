@@ -18,6 +18,10 @@ using Tool = ClaudeForUnity.Mcp.Tool; // UnityEditor also has a type named Tool
 namespace ClaudeForUnity
 {
     /// <summary>The tools Claude can call. Every change goes through Undo so Ctrl+Z reverts it.</summary>
+#if UNITY_6000_7_OR_NEWER
+    // Editor state must survive entering Play mode, so opt out of Unity 6.7's automatic static reset.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class UnityTools
     {
         const string GeneratedFolder = "Assets/ClaudeForUnity";

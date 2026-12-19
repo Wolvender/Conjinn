@@ -11,6 +11,10 @@ namespace ClaudeForUnity
     /// is queued here, survives the reload (SessionState), and runs right after it.
     /// </summary>
     [InitializeOnLoad]
+#if UNITY_6000_7_OR_NEWER
+    // Editor state must survive entering Play mode, so opt out of Unity 6.7's automatic static reset.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class PendingActions
     {
         const string QueueKey = "ClaudeForUnity.PendingAttach";

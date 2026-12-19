@@ -9,6 +9,10 @@ namespace ClaudeForUnity
 {
     /// <summary>Keeps recent console messages and the latest compiler errors so Claude can read them.</summary>
     [InitializeOnLoad]
+#if UNITY_6000_7_OR_NEWER
+    // Editor state must survive entering Play mode, so opt out of Unity 6.7's automatic static reset.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class LogCapture
     {
         const int MaxLogs = 200;

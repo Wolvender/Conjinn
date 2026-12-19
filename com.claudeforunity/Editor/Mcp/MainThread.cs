@@ -10,6 +10,10 @@ namespace ClaudeForUnity.Mcp
     /// background thread, but almost every Unity API must be called from the main thread.
     /// </summary>
     [InitializeOnLoad]
+#if UNITY_6000_7_OR_NEWER
+    // Editor state must survive entering Play mode, so opt out of Unity 6.7's automatic static reset.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class MainThread
     {
         static readonly ConcurrentQueue<Action> Queue = new ConcurrentQueue<Action>();

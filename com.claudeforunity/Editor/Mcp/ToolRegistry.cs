@@ -19,6 +19,10 @@ namespace ClaudeForUnity.Mcp
         public Func<JObject, Task<string>> Handler;
     }
 
+#if UNITY_6000_7_OR_NEWER
+    // Editor state must survive entering Play mode, so opt out of Unity 6.7's automatic static reset.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ToolRegistry
     {
         static readonly Dictionary<string, Tool> Tools = new Dictionary<string, Tool>();

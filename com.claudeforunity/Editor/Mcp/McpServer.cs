@@ -18,6 +18,10 @@ namespace ClaudeForUnity.Mcp
     /// Listens on 127.0.0.1 only, and the URL contains a random secret so other programs
     /// (or web pages making requests to localhost) cannot drive the editor.
     /// </summary>
+#if UNITY_6000_7_OR_NEWER
+    // Editor state must survive entering Play mode, so opt out of Unity 6.7's automatic static reset.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class McpServer
     {
         const int DefaultPort = 47801;
