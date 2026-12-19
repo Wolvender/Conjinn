@@ -65,6 +65,8 @@ print('CONJINN_OK', len(objs))
                     "and import it into the Unity project as an FBX. The script starts from an EMPTY scene (no default cube/camera/light). " +
                     "Use Z-up Blender coordinates, 1 unit = 1 meter, put the model's origin at its base/pivot, and give materials a " +
                     "Principled BSDF base color. Don't call bpy.ops.export_* or save files; export is automatic. " +
+                    "ORIENTATION: Z is UP in Blender, so anything that stands (characters, trees, swords held point-up) must be TALL ALONG Z, never along Y. " +
+                    "Its front must face -Y (Blender's front view looks along +Y). Export converts to Unity's axes automatically; do not rotate to compensate. " +
                     "Returns Blender's error output if the script fails so you can fix it and call again.",
                 Schema = Obj(new JObject
                 {
@@ -156,7 +158,7 @@ print('CONJINN_OK', len(objs))
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
             if (model == null) throw new ToolException($"Wrote {assetPath} but Unity could not import it as a model.");
 
-            var msg = $"{(existed ? "Updated" : "Created")} {assetPath}.";
+            var msg = $"{(existed ? "Updated" : "Created")} {assetPath}.{OrientationReport(model)}";
             if ((bool?)args["place_in_scene"] ?? true)
             {
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
@@ -167,6 +169,35 @@ print('CONJINN_OK', len(objs))
                 msg += $" Added '{go.name}' to the scene at {go.transform.position}.";
             }
             return msg;
+        }
+
+        /// <summary>
+        /// Reports the model's size in Unity (Y is up) and warns when it looks like it was built lying down,
+        /// so Claude can fix the script and re-import instead of the user finding a sideways model.
+        /// </summary>
+        static string OrientationReport(GameObject model)
+        {
+            GameObject temp = null;
+            try
+            {
+                temp = UnityEngine.Object.Instantiate(model);
+                temp.hideFlags = HideFlags.HideAndDontSave;
+                Bounds b = default; bool any = false;
+                foreach (var r in temp.GetComponentsInChildren<Renderer>())
+                {
+                    if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+                }
+                if (!any) return "";
+                var sz = b.size;
+                var report = $" Size in Unity: width {sz.x:0.##} m, height {sz.y:0.##} m, depth {sz.z:0.##} m.";
+                float longest = Mathf.Max(sz.x, sz.z);
+                if (sz.y < longest * 0.6f)
+                    report += " WARNING: the model is much wider/deeper than tall. If it should stand upright (character, tree, prop), " +
+                              "it was built lying down: Blender Z must be the up axis. Fix the script (rebuild tall along Z, front facing -Y) and call again.";
+                return report;
+            }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("[Conjinn] Orientation check failed: " + e.Message); return ""; }
+            finally { if (temp != null) UnityEngine.Object.DestroyImmediate(temp); }
         }
 
         /// <summary>
