@@ -30,14 +30,15 @@ Example prompts to try:
 - **One Ctrl+Z undoes Claude's whole reply.**
 - **Uses your own Claude account** through your Claude Code installation. No API key goes into Unity.
 - **Knows your preferences:** your `CLAUDE.md` instructions (personal and in the Unity project) apply here too, just like in Claude Code.
-- **Safe by default:** Claude's file tools are read-only; every change goes through Unity's Undo system.
+- **Safe by default:** Claude's file tools are read-only; every change goes through Unity's Undo system. The one exception is Blender modeling, which runs Python scripts Claude writes (see the [note below](#modeling-with-blender)).
 
 ## Quick start (about 5 minutes)
 
 You need:
-- **Unity** (tested on 6.6 and 6.7; 2022.3 or newer should work)
+- **Unity** (tested on 6.6 and 6.7; other versions, including 2022.3, are untested and may not work)
 - **A paid Claude plan: Pro or higher** (Pro, Max, Ultra, Team or Enterprise). The free Claude plan doesn't include Claude Code. Alternatively, sign Claude Code in with a pay-as-you-go [Claude Console](https://platform.claude.com) account.
 - **Git** (for installing from GitHub; see step 2)
+- **Blender** (optional, free; only needed for 3D modeling, see [Modeling with Blender](#modeling-with-blender))
 
 ### 1. Install Claude Code (once per computer)
 
@@ -79,6 +80,7 @@ If Claude Code isn't installed yet, the Conjinn window shows these setup steps f
 ### Costs
 
 Conjinn itself is free. It needs a Claude Pro plan or higher (or a Claude Console account), and Claude's work counts toward that plan's usage limits, the same as using Claude Code directly.
+
 ## Modeling with Blender
 
 Conjinn can build custom 3D models (not just cubes and spheres) with [Blender](https://www.blender.org/), which is free. Claude writes a Blender Python script, runs Blender hidden in the background, exports an FBX, imports it into your project under `Assets/` and places it in the open scene. You never have to open Blender.
@@ -91,12 +93,30 @@ Conjinn can build custom 3D models (not just cubes and spheres) with [Blender](h
 
 Tips:
 - Mention the shape and style you want (low-poly, stylised, ...). Simple objects work best.
+- Blender uses Z as "up". Conjinn tells Claude to build things standing tall along Z with the front facing -Y, so they arrive upright in Unity. In your own prompts, avoid axis wording like "facing +Z"; say "standing upright, front facing -Y" instead. After each import, Conjinn reports the model's size and Claude is warned if it came in lying down.
+- Each Blender run stops after 2 minutes. Very detailed models (many parts) can hit that limit: ask for the model in pieces (e.g. the character first, then the weapon) if you see "Timed out".
 - If Blender's script fails, Claude sees the error and retries by itself.
 - Materials carry over: colors, metallic, roughness, glow (emission) and image textures. They are extracted next to the model as editable `.mat` files in a `Materials` folder. Fully metallic, very smooth surfaces mirror their surroundings, so they can look see-through against an empty sky; add a room or a skybox, or ask for slightly rougher metal.
 - Glow is emission only. For a real halo, add a Bloom effect to your scene.
 - The result is a normal FBX in `Assets/` (default `Assets/Models/`), and one Ctrl+Z removes it from the scene again.
 
-Setup: install Blender (official installer or Steam). Conjinn finds it automatically, including in Steam libraries on other drives. If it can't, set **Blender path** in the Conjinn window's settings. Tested with Blender 5.3 on Windows.
+Setup: install Blender (official installer or Steam). Conjinn finds it automatically, including in Steam libraries on other drives. If it can't, set **Blender path** in the Conjinn window's settings. Tested with Blender 5.3 on Windows; macOS and Linux are untested.
+
+**Security note:** to build a model, Claude writes a Python script and Blender runs it on your computer with your normal permissions. It is not sandboxed. Claude writes modeling scripts, but if you don't want this, don't use the Blender feature. The rest of Conjinn doesn't run scripts like this.
+
+## Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| "Couldn't find Claude Code" | Install it (see step 1), run `claude` once in a terminal and sign in, then press Send again. If it's installed somewhere unusual, set its path in the Conjinn window's settings. |
+| Unity says it can't find Git when adding the package | Install [Git](https://git-scm.com/downloads), restart Unity, or use the ZIP method in step 2. |
+| "Blender was not found" | Install Blender (blender.org or Steam), or set **Blender path** in the Conjinn window's settings. |
+| Blender "Timed out after 2 minutes" | The model was too detailed for one run. Ask for it in smaller pieces. |
+| A model arrives lying down or sideways | Say "standing upright, front facing -Y" in your prompt. Claude is told to check the size Conjinn reports and rebuild if it looks wrong. |
+| Metal looks see-through or like a mirror | Fully smooth metal reflects the empty sky. Add a skybox or a room, or ask for slightly rougher metal. |
+| Claude can't connect to Unity | Check the Console for `[Conjinn]` messages. Make sure Unity isn't showing a modal dialog or frozen on a reload. |
+
+If it's none of these, [open an issue](https://github.com/Wolvender/Conjinn/issues) and include your Unity version, Claude Code version (`claude --version`) and any `[Conjinn]` lines from the Console.
 
 ## How it works
 
