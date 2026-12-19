@@ -10,6 +10,17 @@ Chat with Claude **inside the Unity Editor**. Say *"make a player I can move wit
 
 Claude Code can already build Unity projects, but most people don't know that, and setting it up through a terminal is a barrier. Conjinn puts a chat window right in the editor and does the wiring for you.
 
+## Demo
+
+<!-- TODO: replace with real screenshots/GIFs; put files in docs/ -->
+*Screenshots and a short clip are coming. Try it yourself in five minutes with the quick start below.*
+
+Example prompts to try:
+
+- *"Make a player I can move with WASD."*
+- *"Make a low-poly crate in Blender."*
+- *"Model a realistic longsword in Blender: silver blade, dark gold guard, faint cyan rune glow."*
+
 ## Features
 
 - **Chat window in the editor:** open it from `Tools → Conjinn → Open Chat` (also under `Window → Conjinn → Chat`, or press `Ctrl+Shift+K`).

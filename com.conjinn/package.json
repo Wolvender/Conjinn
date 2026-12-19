@@ -7,6 +7,9 @@
   "dependencies": {
     "com.unity.nuget.newtonsoft-json": "3.2.1"
   },
-  "keywords": ["claude", "ai", "assistant", "mcp", "editor"],
+  "keywords": ["claude", "claude-code", "ai", "assistant", "mcp", "editor", "blender", "modeling"],
+  "author": { "name": "Wolvender", "url": "https://github.com/Wolvender" },
+  "repository": { "type": "git", "url": "https://github.com/Wolvender/Conjinn.git" },
+  "documentationUrl": "https://github.com/Wolvender/Conjinn#readme",
   "license": "MIT"
 }
