@@ -4,7 +4,7 @@
 
 Chat with Claude **inside the Unity Editor**. Say *"make a player I can move with WASD"* and watch it appear in your scene: the GameObject, its color, its components, and the C# script, all built live.
 
-> **Status: early prototype (v0.1).** Working in Unity 6.7 on Windows. Other versions and macOS/Linux are untested so far. Expect rough edges, and please report what you find.
+> **Status: early prototype (v0.1).** Working in Unity 6.6 and 6.7 on Windows. Other versions and macOS/Linux are untested so far. Expect rough edges, and please report what you find.
 
 ## Why
 
@@ -17,12 +17,13 @@ Claude Code can already build Unity projects, but most people don't know that, a
 - **Writes scripts and fixes its own compile errors**, then attaches them for you.
 - **One Ctrl+Z undoes Claude's whole reply.**
 - **Uses your own Claude account** through your Claude Code installation. No API key goes into Unity.
+- **Knows your preferences:** your `CLAUDE.md` instructions (personal and in the Unity project) apply here too, just like in Claude Code.
 - **Safe by default:** Claude's file tools are read-only; every change goes through Unity's Undo system.
 
 ## Quick start (about 5 minutes)
 
 You need:
-- **Unity** (tested on 6.7; 2022.3 or newer should work)
+- **Unity** (tested on 6.6 and 6.7; 2022.3 or newer should work)
 - **A paid Claude plan: Pro or higher** (Pro, Max, Ultra, Team or Enterprise). The free Claude plan doesn't include Claude Code. Alternatively, sign Claude Code in with a pay-as-you-go [Claude Console](https://platform.claude.com) account.
 - **Git** (for installing from GitHub; see step 2)
 
