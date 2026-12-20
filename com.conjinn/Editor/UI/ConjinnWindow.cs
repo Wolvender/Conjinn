@@ -33,7 +33,7 @@ namespace Conjinn.UI
         int _undoGroup = -1;
         bool _reloadLocked;
         bool _scrollToBottom;
-        GUIStyle _bubble, _toolStyle, _infoStyle, _header;
+        GUIStyle _bubble, _toolStyle, _infoStyle, _header, _headerRight, _workingStyle;
 
         static readonly string[] Efforts = { "", "low", "medium", "high", "xhigh", "max" };
 
@@ -180,6 +180,8 @@ namespace Conjinn.UI
             _toolStyle = new GUIStyle(EditorStyles.miniLabel) { wordWrap = true, richText = false, padding = new RectOffset(18, 8, 1, 1) };
             _infoStyle = new GUIStyle(EditorStyles.miniLabel) { wordWrap = true, fontStyle = FontStyle.Italic, padding = new RectOffset(8, 8, 2, 2) };
             _header = new GUIStyle(EditorStyles.miniBoldLabel) { padding = new RectOffset(8, 8, 6, 0) };
+            _headerRight = new GUIStyle(_header) { alignment = TextAnchor.UpperRight };
+            _workingStyle = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, fontSize = 13 };
         }
 
         void OnGUI()
@@ -191,6 +193,7 @@ namespace Conjinn.UI
             DrawUpdateBanner();
             if (ClaudePath == null) { DrawSetup(); return; }
             DrawMessages();
+            DrawWorkingBanner();
             DrawInput();
         }
 
@@ -251,7 +254,6 @@ namespace Conjinn.UI
                 using (new EditorGUI.DisabledScope(Busy))
                     if (GUILayout.Button("New chat", EditorStyles.toolbarButton, GUILayout.Width(70))) NewChat();
                 GUILayout.FlexibleSpace();
-                if (Busy) GUILayout.Label("Claude is working…", EditorStyles.miniLabel);
                 _showSettings = GUILayout.Toggle(_showSettings, "Settings", EditorStyles.toolbarButton, GUILayout.Width(65));
             }
         }
@@ -356,12 +358,10 @@ namespace Conjinn.UI
                 switch (e.kind)
                 {
                     case Kind.User:
-                        GUILayout.Label("You", _header);
-                        Selectable(e.text, _bubble, width);
+                        DrawBubble("You", e.text, true, width);
                         break;
                     case Kind.Assistant:
-                        GUILayout.Label("Claude", _header);
-                        Selectable(Markdown(e.text), _bubble, width);
+                        DrawBubble("Claude", Markdown(e.text), false, width);
                         break;
                     case Kind.Tool:
                         Selectable("✓ " + e.text, _toolStyle, width);
@@ -384,6 +384,47 @@ namespace Conjinn.UI
                 _scrollToBottom = false;
                 Repaint();
             }
+        }
+
+        /// <summary>A rounded chat bubble: yours on the right (blue), Claude's on the left (grey).</summary>
+        void DrawBubble(string who, string text, bool isUser, float width)
+        {
+            float bubbleWidth = width * 0.88f;
+            float h = _bubble.CalcHeight(new GUIContent(text), bubbleWidth);
+
+            _headerRight.alignment = isUser ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
+            GUILayout.Label(who, isUser ? _headerRight : _header);
+
+            var row = GUILayoutUtility.GetRect(0, h + 2, GUILayout.ExpandWidth(true));
+            var rect = new Rect(isUser ? row.xMax - bubbleWidth - 6 : row.x + 6, row.y, bubbleWidth, h);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var color = isUser ? new Color(0.20f, 0.48f, 0.95f, 0.38f) : new Color(0.55f, 0.55f, 0.55f, 0.22f);
+                GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, color, Vector4.zero, new Vector4(9, 9, 9, 9));
+            }
+            EditorGUI.SelectableLabel(rect, text, _bubble);
+            GUILayout.Space(4);
+        }
+
+        /// <summary>A big, animated "Claude is working" banner above the input box.</summary>
+        void DrawWorkingBanner()
+        {
+            if (!Busy) return;
+            int dots = (int)(EditorApplication.timeSinceStartup * 2.5) % 4;
+            var r = GUILayoutUtility.GetRect(0, 30, GUILayout.ExpandWidth(true));
+            if (Event.current.type == EventType.Repaint)
+                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, new Color(0.20f, 0.48f, 0.95f, 0.30f), Vector4.zero, new Vector4(6, 6, 6, 6));
+            // A small bar that sweeps back and forth, so it's obvious something is happening.
+            float t = Mathf.PingPong((float)EditorApplication.timeSinceStartup * 0.9f, 1f);
+            var bar = new Rect(r.x + 8 + t * (r.width - 16 - 60), r.yMax - 5, 60, 3);
+            EditorGUI.DrawRect(bar, new Color(0.35f, 0.65f, 1f, 0.95f));
+            GUI.Label(r, "Claude is working" + new string('.', dots), _workingStyle);
+        }
+
+        // OnGUI only runs on events; keep repainting while Claude works so the animation moves.
+        void OnInspectorUpdate()
+        {
+            if (Busy) Repaint();
         }
 
         static void Selectable(string text, GUIStyle style, float width)
