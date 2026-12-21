@@ -37,7 +37,8 @@ if not objs:
     sys.exit(3)
 bpy.ops.export_scene.fbx(filepath=out_path, object_types={'MESH', 'ARMATURE', 'EMPTY'},
     apply_scale_options='FBX_SCALE_ALL', bake_space_transform=True,
-    axis_forward='-Z', axis_up='Y', path_mode='COPY', embed_textures=True)
+    axis_forward='-Z', axis_up='Y', path_mode='COPY', embed_textures=True,
+    add_leaf_bones=False, bake_anim_use_nla_strips=False, bake_anim_use_all_actions=True)
 import json
 def _inp(b, *names):
     for n in names:
