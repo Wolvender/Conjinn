@@ -343,6 +343,7 @@ namespace Conjinn.UI
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             if (_entries.Count == 0)
             {
+                DrawStatus();
                 EditorGUILayout.HelpBox(
                     "Ask Claude to build something, for example:\n" +
                     "• \"Make a player capsule that I can move with WASD\"\n" +
@@ -384,6 +385,26 @@ namespace Conjinn.UI
                 _scrollToBottom = false;
                 Repaint();
             }
+        }
+
+        /// <summary>Quick "is everything set up?" checklist, shown on an empty chat.</summary>
+        void DrawStatus()
+        {
+            if (!_blenderChecked) { _blenderPath = Conjinn.Blender.BlenderLocator.Find(); _blenderChecked = true; }
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                GUILayout.Label("Setup status", EditorStyles.miniBoldLabel);
+                StatusRow(true, "Claude Code found");
+                StatusRow(McpServer.IsRunning, McpServer.IsRunning ? "Unity bridge running" : "Unity bridge (starts with your first message)", neutralWhenOff: true);
+                StatusRow(_blenderPath != null, _blenderPath != null ? "Blender found (3D modeling available)" : "Blender not found (optional; only needed for 3D models. Set it in Settings)", neutralWhenOff: true);
+            }
+        }
+
+        static void StatusRow(bool ok, string text, bool neutralWhenOff = false)
+        {
+            var mark = ok ? "<color=#5fd35f>✓</color>" : neutralWhenOff ? "<color=#999999>○</color>" : "<color=#ff6b6b>✗</color>";
+            var style = new GUIStyle(EditorStyles.miniLabel) { richText = true, wordWrap = true };
+            GUILayout.Label($"{mark}  {text}", style);
         }
 
         /// <summary>A rounded chat bubble: yours on the right (blue), Claude's on the left (grey).</summary>

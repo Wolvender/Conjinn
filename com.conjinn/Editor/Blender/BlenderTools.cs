@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Conjinn.Mcp;
@@ -72,15 +73,26 @@ print('CONJINN_OK', len(objs))
                 {
                     ["asset_path"] = Str("Where to save in Unity: path under Assets ending in .fbx, e.g. 'Assets/Models/Crate.fbx'."),
                     ["script"] = Str("Full Python source using bpy that creates the objects."),
-                    ["place_in_scene"] = Bool("Also add the model to the open scene (default true)."),
+                    ["place_in_scene"] = Bool("Also add the model to the open scene (default true). Ignored when re-exporting an asset_path that already has instances in the scene: those update in place."),
                     ["position"] = Vec3("Scene position [x,y,z] if placed (default [0,0,0])."),
                 }, "asset_path", "script"),
                 Handler = CreateModel,
             });
         }
 
+        static Process _running;
+        static volatile bool _cancelRequested;
+
+        /// <summary>Called when the user presses Stop: ends a Blender run in progress and stops its result from importing.</summary>
+        public static void CancelRunning()
+        {
+            _cancelRequested = true;
+            try { _running?.Kill(); } catch { /* already gone */ }
+        }
+
         static async Task<string> CreateModel(JObject args)
         {
+            _cancelRequested = false;
             var assetPath = ((string)args["asset_path"] ?? "").Replace('\\', '/').Trim();
             if (!assetPath.StartsWith("Assets/") || !assetPath.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase) || assetPath.Contains(".."))
                 throw new ToolException("asset_path must be under Assets/ and end in .fbx.");
@@ -102,11 +114,11 @@ print('CONJINN_OK', len(objs))
                 File.WriteAllText(scriptFile, script, new UTF8Encoding(false));
 
                 var (code, log) = await Task.Run(() => RunBlender(blender, wrapperFile, scriptFile, outFile));
+                if (_cancelRequested) throw new ToolException("Cancelled by the user; nothing was imported.");
                 if (code != 0 || !File.Exists(outFile))
                     throw new ToolException($"Blender failed (exit code {code}). Output:\n{Tail(log, 40)}");
 
-                var warnings = Tail(log, 8);
-                return await MainThread.Run(() => Import(outFile, assetPath, args, warnings));
+                return await MainThread.Run(() => Import(outFile, assetPath, args, log));
             }
             finally
             {
@@ -132,15 +144,21 @@ print('CONJINN_OK', len(objs))
                 p.OutputDataReceived += (_, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
                 p.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
                 p.Start();
-                p.BeginOutputReadLine();
-                p.BeginErrorReadLine();
-                if (!p.WaitForExit(120_000))
+                _running = p;
+                try
                 {
-                    try { p.Kill(); } catch { }
-                    return (-1, sb + "\nTimed out after 2 minutes.");
+                    if (_cancelRequested) { try { p.Kill(); } catch { } }
+                    p.BeginOutputReadLine();
+                    p.BeginErrorReadLine();
+                    if (!p.WaitForExit(120_000))
+                    {
+                        try { p.Kill(); } catch { }
+                        return (-1, sb + "\nTimed out after 2 minutes.");
+                    }
+                    p.WaitForExit(); // flush the async output handlers
+                    lock (sb) return (p.ExitCode, sb.ToString());
                 }
-                p.WaitForExit(); // flush the async output handlers
-                lock (sb) return (p.ExitCode, sb.ToString());
+                finally { _running = null; }
             }
         }
 
@@ -159,7 +177,15 @@ print('CONJINN_OK', len(objs))
             if (model == null) throw new ToolException($"Wrote {assetPath} but Unity could not import it as a model.");
 
             var msg = $"{(existed ? "Updated" : "Created")} {assetPath}.{OrientationReport(model)}";
-            if ((bool?)args["place_in_scene"] ?? true)
+            var warnLines = (blenderLog ?? "").Replace("\r", "").Split('\n')
+                .Where(l => l.IndexOf("warning", StringComparison.OrdinalIgnoreCase) >= 0).Take(5).ToList();
+            if (warnLines.Count > 0) msg += " Blender warnings: " + string.Join(" | ", warnLines.Select(l => l.Trim()));
+            // Re-importing an existing model refreshes every instance already in the scene (they're prefab-linked),
+            // so adding another copy would leave the user with duplicates.
+            int existingInstances = existed ? CountSceneInstances(model) : 0;
+            if (existingInstances > 0)
+                msg += $" {existingInstances} existing instance(s) in the scene were updated in place; no new copy was added. (For a second object, use a different asset_path.)";
+            else if ((bool?)args["place_in_scene"] ?? true)
             {
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
                 Undo.RegisterCreatedObjectUndo(go, $"Add {model.name}");
@@ -169,6 +195,17 @@ print('CONJINN_OK', len(objs))
                 msg += $" Added '{go.name}' to the scene at {go.transform.position}.";
             }
             return msg;
+        }
+
+        static int CountSceneInstances(GameObject model)
+        {
+            int n = 0;
+            foreach (var t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            {
+                var go = t.gameObject;
+                if (PrefabUtility.IsOutermostPrefabInstanceRoot(go) && PrefabUtility.GetCorrespondingObjectFromSource(go) == model) n++;
+            }
+            return n;
         }
 
         /// <summary>

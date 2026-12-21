@@ -43,6 +43,12 @@ namespace Conjinn.Claude
             McpServer.EnsureRunning();
 
             var exe = FindClaude();
+            var customPath = EditorPrefs.GetString(PathPrefKey, "").Trim().Trim('"');
+            if (exe == null && !string.IsNullOrEmpty(customPath))
+            {
+                Finished?.Invoke(false, $"The Claude Code path in Conjinn settings doesn't exist: {customPath}. Fix it or clear it to search automatically.");
+                return;
+            }
             if (exe == null)
             {
                 Finished?.Invoke(false,
@@ -101,9 +107,19 @@ namespace Conjinn.Claude
 
             var proc = _process;
             // The prompt goes in through stdin, so no quoting issues with what the user typed.
-            var bytes = new UTF8Encoding(false).GetBytes(prompt);
-            proc.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
-            proc.StandardInput.Close();
+            try
+            {
+                var bytes = new UTF8Encoding(false).GetBytes(prompt);
+                proc.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
+                proc.StandardInput.Close();
+            }
+            catch (Exception e)
+            {
+                _process = null;
+                try { proc.Kill(); } catch { }
+                Finished?.Invoke(false, $"Claude Code closed right after starting ({e.Message}). Run `claude` in a terminal to check it works and is signed in.");
+                return;
+            }
 
             new Thread(() => ReadStderr(proc)) { IsBackground = true, Name = "Conjinn stderr" }.Start();
             new Thread(() => ReadStdout(proc)) { IsBackground = true, Name = "Conjinn stdout" }.Start();
@@ -115,6 +131,7 @@ namespace Conjinn.Claude
             if (p == null) return;
             _cancelled = true;
             KillTree(p);
+            Conjinn.Blender.BlenderTools.CancelRunning();
         }
 
         void ReadStdout(Process proc)
@@ -199,16 +216,22 @@ namespace Conjinn.Claude
             lock (_stderr) err = _stderr.ToString().Trim();
 
             if (_cancelled) { Finished?.Invoke(false, "Stopped."); return; }
-            if (_resultError != null) { Finished?.Invoke(false, _resultError); return; }
+            if (_resultError != null) { Finished?.Invoke(false, WithSignInHint(_resultError)); return; }
             if (!_gotResult || exitCode != 0)
             {
                 var msg = string.IsNullOrEmpty(err) ? $"Claude Code exited with code {exitCode}." : err;
-                if (msg.IndexOf("login", StringComparison.OrdinalIgnoreCase) >= 0 || msg.IndexOf("auth", StringComparison.OrdinalIgnoreCase) >= 0)
-                    msg += "\n\nOpen a terminal, run `claude`, and sign in with your Claude account. Then try again.";
-                Finished?.Invoke(false, msg);
+                Finished?.Invoke(false, WithSignInHint(msg));
                 return;
             }
             Finished?.Invoke(true, null);
+        }
+
+        static string WithSignInHint(string msg)
+        {
+            foreach (var key in new[] { "log in", "login", "logged in", "authenticat", "invalid api key", "401" })
+                if (msg.IndexOf(key, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return msg + "\n\nOpen a terminal, run `claude`, and sign in with your Claude account. Then try again.";
+            return msg;
         }
 
         // ---------------- finding and launching the CLI ----------------
