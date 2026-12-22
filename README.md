@@ -12,8 +12,9 @@ Claude Code can already build Unity projects, but most people don't know that, a
 
 ## Demo
 
-<!-- TODO: replace with real screenshots/GIFs; put files in docs/ -->
-*Screenshots and a short clip are coming. Try it yourself in five minutes with the quick start below.*
+![An antique pocket watch built from one prompt: 43 parts, 12 materials, about 134k triangles](docs/pocket-watch.png)
+
+*An antique pocket watch (toothed gears, 30-link chain, engraved lid) generated from a single prompt with "in Blender", imported into Unity automatically. Try it yourself in five minutes with the quick start below.*
 
 Example prompts to try:
 
