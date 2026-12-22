@@ -523,8 +523,12 @@ namespace Conjinn
             var errors = LogCapture.LastCompileErrors;
             var warnings = LogCapture.LastCompileWarnings;
             if (errors.Count == 0)
+            {
+                // SessionState may only be touched on the main thread.
+                bool queued = await MainThread.Run(() => PendingActions.HasQueued);
                 return "Compiled with no errors." + (warnings.Count > 0 ? $" {warnings.Count} warning(s):\n" + string.Join("\n", warnings.Take(10)) : "") +
-                       (PendingActions.HasQueued ? "\nQueued components will be attached when this turn ends." : "");
+                       (queued ? "\nQueued components will be attached when this turn ends." : "");
+            }
             return $"{errors.Count} compiler error(s):\n" + string.Join("\n", errors.Take(20));
         }
 

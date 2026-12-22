@@ -44,6 +44,30 @@ def _inp(b, *names):
     for n in names:
         if n in b.inputs: return b.inputs[n].default_value
     return None
+import os, re
+tex_dir = out_path + '.textures'
+def _find_img(sock, depth=0):
+    if depth > 4 or not sock.is_linked: return None
+    n = sock.links[0].from_node
+    if n.type == 'TEX_IMAGE': return n.image
+    for i in n.inputs:
+        r = _find_img(i, depth + 1)
+        if r is not None: return r
+    return None
+def _save(img):
+    try:
+        os.makedirs(tex_dir, exist_ok=True)
+        name = re.sub(r'[^A-Za-z0-9_.-]', '_', img.name)
+        if not name.lower().endswith('.png'): name += '.png'
+        path = os.path.join(tex_dir, name)
+        if not os.path.exists(path):
+            img.filepath_raw = path
+            img.file_format = 'PNG'
+            img.save()
+        return name
+    except Exception as ex:
+        print('CONJINN_WARNING: could not save texture', img.name, ex)
+        return None
 mats = {}
 for m in bpy.data.materials:
     if not m.use_nodes: continue
@@ -53,6 +77,12 @@ for m in bpy.data.materials:
     mats[m.name] = {'metallic': float(_inp(b, 'Metallic') or 0), 'roughness': float(_inp(b, 'Roughness') if _inp(b, 'Roughness') is not None else 0.5),
         'emission': [float(x) for x in em][:3] if em is not None else [0, 0, 0],
         'emission_strength': float(_inp(b, 'Emission Strength') or 0)}
+    d = mats[m.name]
+    bi = _find_img(b.inputs['Base Color']) if 'Base Color' in b.inputs else None
+    if bi is not None: d['base_tex'] = _save(bi)
+    ni = _find_img(b.inputs['Normal']) if 'Normal' in b.inputs else None
+    if ni is not None: d['normal_tex'] = _save(ni)
+    d['alpha_clip'] = bool('Alpha' in b.inputs and b.inputs['Alpha'].is_linked)
 with open(out_path + '.materials.json', 'w') as f: json.dump(mats, f)
 print('CONJINN_OK', len(objs))
 ";
@@ -227,11 +257,19 @@ print('CONJINN_OK', len(objs))
                 }
                 if (!any) return "";
                 var sz = b.size;
-                var report = $" Size in Unity: width {sz.x:0.##} m, height {sz.y:0.##} m, depth {sz.z:0.##} m.";
+                long tris = 0;
+                foreach (var mf in temp.GetComponentsInChildren<MeshFilter>())
+                    if (mf.sharedMesh != null)
+                        for (int i = 0; i < mf.sharedMesh.subMeshCount; i++) tris += mf.sharedMesh.GetIndexCount(i) / 3;
+                foreach (var sm in temp.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    if (sm.sharedMesh != null)
+                        for (int i = 0; i < sm.sharedMesh.subMeshCount; i++) tris += sm.sharedMesh.GetIndexCount(i) / 3;
+                var report = $" Size in Unity: width {sz.x:0.##} m, height {sz.y:0.##} m, depth {sz.z:0.##} m. Triangles: {tris:N0}.";
                 float longest = Mathf.Max(sz.x, sz.z);
                 if (sz.y < longest * 0.6f)
-                    report += " WARNING: the model is much wider/deeper than tall. If it should stand upright (character, tree, prop), " +
-                              "it was built lying down: Blender Z must be the up axis. Fix the script (rebuild tall along Z, front facing -Y) and call again.";
+                    report += " NOTE: the model is much wider/deeper than tall. That is expected for something meant to be wide or flat " +
+                              "(a castle, a table, a rug, an object lying on a surface). Only if it should stand upright (character, tree, standing prop) " +
+                              "was it built lying down: Blender Z must be the up axis, so rebuild it tall along Z with the front facing -Y and call again.";
                 return report;
             }
             catch (Exception e) { UnityEngine.Debug.LogWarning("[Conjinn] Orientation check failed: " + e.Message); return ""; }
@@ -252,6 +290,7 @@ print('CONJINN_OK', len(objs))
             var importer = AssetImporter.GetAtPath(assetPath) as ModelImporter;
             if (importer == null) return;
             var prefix = Path.GetFileNameWithoutExtension(assetPath) + "_";
+            var modelDir = (Path.GetDirectoryName(assetPath) ?? "Assets").Replace('\\', '/');
 
             // Materials still embedded in the model get extracted (once); later re-imports reuse the extracted ones.
             foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(assetPath))
@@ -279,9 +318,75 @@ print('CONJINN_OK', len(objs))
                     mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
                     mat.SetColor("_EmissionColor", new Color((float)e[0], (float)e[1], (float)e[2]) * strength);
                 }
+                try { ApplyTextures(mat, p, jsonFile.Substring(0, jsonFile.Length - ".materials.json".Length) + ".textures", modelDir, prefix); }
+                catch (Exception ex) { UnityEngine.Debug.LogWarning("[Conjinn] Could not apply textures to " + mat.name + ": " + ex.Message); }
                 EditorUtility.SetDirty(mat);
             }
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Blender's image textures (saved as PNGs next to the build by the wrapper) are copied into the project and
+        /// wired into the extracted material: base color, normal map, and cutout + double-sided for alpha (leaf cards, fences).
+        /// </summary>
+        static void ApplyTextures(Material mat, JObject p, string srcDir, string modelDir, string prefix)
+        {
+            string baseFile = (string)p["base_tex"], normalFile = (string)p["normal_tex"];
+            bool cutout = (bool?)p["alpha_clip"] ?? false;
+
+            if (!string.IsNullOrEmpty(baseFile))
+            {
+                var tex = ImportTexture(srcDir, baseFile, modelDir, prefix, false, cutout);
+                if (tex != null)
+                {
+                    foreach (var prop in new[] { "_BaseMap", "_MainTex", "_BaseColorMap" })
+                        if (mat.HasProperty(prop)) mat.SetTexture(prop, tex);
+                    // The color multiplies the texture, so reset it to white.
+                    foreach (var prop in new[] { "_BaseColor", "_Color" })
+                        if (mat.HasProperty(prop)) mat.SetColor(prop, Color.white);
+
+                    if (cutout)
+                    {
+                        if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);   // URP
+                        if (mat.HasProperty("_Mode")) mat.SetFloat("_Mode", 1f);             // Built-in Standard: Cutout
+                        if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.5f);
+                        if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);             // draw both sides
+                        mat.EnableKeyword("_ALPHATEST_ON");
+                        mat.SetOverrideTag("RenderType", "TransparentCutout");
+                        mat.renderQueue = 2450;
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(normalFile))
+            {
+                var nrm = ImportTexture(srcDir, normalFile, modelDir, prefix, true, false);
+                if (nrm != null && mat.HasProperty("_BumpMap"))
+                {
+                    mat.SetTexture("_BumpMap", nrm);
+                    mat.EnableKeyword("_NORMALMAP");
+                }
+            }
+        }
+
+        static Texture2D ImportTexture(string srcDir, string file, string modelDir, string prefix, bool normalMap, bool cutout)
+        {
+            var src = Path.Combine(srcDir, file);
+            if (!File.Exists(src)) return null;
+            var folder = modelDir + "/Textures";
+            EnsureFolder(folder);
+            var dest = $"{folder}/{prefix}{file}";
+            File.Copy(src, dest, true);
+            AssetDatabase.ImportAsset(dest, ImportAssetOptions.ForceUpdate);
+            if (AssetImporter.GetAtPath(dest) is TextureImporter ti)
+            {
+                bool changed = false;
+                var wantType = normalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (ti.textureType != wantType) { ti.textureType = wantType; changed = true; }
+                if (!normalMap && ti.alphaIsTransparency != cutout) { ti.alphaIsTransparency = cutout; changed = true; }
+                if (changed) ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(dest);
         }
 
         static void EnsureFolder(string folder)

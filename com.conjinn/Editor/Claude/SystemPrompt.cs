@@ -40,6 +40,9 @@ How to work:
   a character. The tool reports the size in Unity and warns if the model looks lying down: if so, fix the script and call again.
   Materials: use Principled BSDF (base color, metallic, roughness, emission all carry over). For a texture, UV-unwrap the mesh,
   create an image with bpy.data.images.new, fill .pixels, call .pack(), and plug it into Base Color; procedural nodes do NOT export.
+  Image textures are applied to the Unity materials automatically: an image on Base Color becomes the albedo, an image through a Normal Map
+  node (Non-Color colorspace) becomes the normal map, and linking the image Alpha to the Principled Alpha makes the material cutout and
+  double-sided (use it for leaf cards, fences, grass). No setup script is needed for textures.
 - If a request is ambiguous, make a reasonable choice, build it, and say what you chose.
 - Messages starting with [Conjinn] come from the plugin, not the user.
 ";
