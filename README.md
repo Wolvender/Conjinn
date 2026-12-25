@@ -105,6 +105,10 @@ Setup: install Blender (official installer or Steam). Conjinn finds it automatic
 
 **Security note:** to build a model, Claude writes a Python script and Blender runs it on your computer with your normal permissions. It is not sandboxed. Claude writes modeling scripts, but if you don't want this, don't use the Blender feature. The rest of Conjinn doesn't run scripts like this.
 
+## Project notes
+
+If your project has no `CLAUDE.md`, an empty chat shows a **Create project notes** button. Claude looks through the project, asks a few questions about your game and art style, and saves short notes it reads in every later chat, updating them as the project grows. You can edit the file yourself. Conjinn asks before replacing a `CLAUDE.md` it didn't create.
+
 ## Troubleshooting
 
 | Problem | What to try |

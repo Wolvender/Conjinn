@@ -33,7 +33,8 @@ namespace Conjinn.UI
         int _undoGroup = -1;
         bool _reloadLocked;
         bool _scrollToBottom;
-        GUIStyle _bubble, _toolStyle, _infoStyle, _header, _headerRight, _workingStyle;
+        // Not serialized: Unity would keep old styles across a reload and InitStyles would skip any newly added one.
+        [NonSerialized] GUIStyle _bubble, _inputStyle, _toolStyle, _infoStyle, _header, _headerRight, _workingStyle;
 
         static readonly string[] Efforts = { "", "low", "medium", "high", "xhigh", "max" };
 
@@ -69,21 +70,34 @@ namespace Conjinn.UI
 
         // ---------------- turn lifecycle ----------------
 
+        const string NotesRequest =
+            "[Conjinn] The user pressed 'Create project notes'. Look through the project (scripts, scenes, folders) first. " +
+            "Then ask them a few short questions about what the game is and the art style they want, and stop to wait for the answers. " +
+            "After they answer, call save_project_notes with short notes covering: what the game is, art style, " +
+            "how the project is organised, and what is already built. Only write what you checked or they told you.";
+
         void Send()
         {
             var text = _input.Trim();
             if (text.Length == 0 || Busy) return;
+            _input = "";
+            Send(text, text);
+        }
+
+        /// <summary>Shows <paramref name="text"/> in the chat and sends <paramref name="request"/> to Claude.</summary>
+        void Send(string text, string request)
+        {
+            if (Busy) return;
             if (EditorApplication.isPlaying)
                 Add(Kind.Info, "Note: you're in Play mode, so changes will be lost when you stop playing.");
 
-            _input = "";
             GUI.FocusControl(null);
             Add(Kind.User, text);
 
-            var prompt = text;
+            var prompt = request;
             if (!string.IsNullOrEmpty(_noteForNextTurn))
             {
-                prompt = $"[Conjinn] {_noteForNextTurn}\n\n{text}";
+                prompt = $"[Conjinn] {_noteForNextTurn}\n\n{request}";
                 _noteForNextTurn = null;
             }
 
@@ -177,6 +191,7 @@ namespace Conjinn.UI
         {
             if (_bubble != null) return;
             _bubble = new GUIStyle(EditorStyles.label) { wordWrap = true, richText = true, padding = new RectOffset(8, 8, 6, 6) };
+            _inputStyle = new GUIStyle(EditorStyles.textArea) { wordWrap = true };
             _toolStyle = new GUIStyle(EditorStyles.miniLabel) { wordWrap = true, richText = false, padding = new RectOffset(18, 8, 1, 1) };
             _infoStyle = new GUIStyle(EditorStyles.miniLabel) { wordWrap = true, fontStyle = FontStyle.Italic, padding = new RectOffset(8, 8, 2, 2) };
             _header = new GUIStyle(EditorStyles.miniBoldLabel) { padding = new RectOffset(8, 8, 6, 0) };
@@ -344,6 +359,7 @@ namespace Conjinn.UI
             if (_entries.Count == 0)
             {
                 DrawStatus();
+                DrawNotesOffer();
                 EditorGUILayout.HelpBox(
                     "Ask Claude to build something, for example:\n" +
                     "• \"Make a player capsule that I can move with WASD\"\n" +
@@ -397,6 +413,22 @@ namespace Conjinn.UI
                 StatusRow(true, "Claude Code found");
                 StatusRow(McpServer.IsRunning, McpServer.IsRunning ? "Unity bridge running" : "Unity bridge (starts with your first message)", neutralWhenOff: true);
                 StatusRow(_blenderPath != null, _blenderPath != null ? "Blender found (3D modeling available)" : "Blender not found (optional; only needed for 3D models. Set it in Settings)", neutralWhenOff: true);
+            }
+        }
+
+        /// <summary>Offered until the project has notes. A button, so no usage is spent unasked.</summary>
+        void DrawNotesOffer()
+        {
+            if (UnityTools.HasProjectNotes) return;
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                GUILayout.Label("This project has no notes yet. Notes tell Claude your game, art style and what's already built, " +
+                    "so you don't have to repeat it in every new chat.", EditorStyles.wordWrappedMiniLabel);
+                if (GUILayout.Button("Create project notes"))
+                {
+                    // Sending changes the layout, so do it after this repaint has finished.
+                    EditorApplication.delayCall += () => Send("Create project notes for this project.", NotesRequest);
+                }
             }
         }
 
@@ -454,12 +486,49 @@ namespace Conjinn.UI
             EditorGUILayout.SelectableLabel(text, style, GUILayout.Height(h));
         }
 
+        const float InputMinHeight = 40, InputMaxHeight = 130;
+        Vector2 _inputScroll;
+        float _inputWidth = 200;
+        int _inputCursor, _inputLength;
+
+        /// <summary>Grows with the text up to a limit, then scrolls and keeps the cursor in view.</summary>
+        void DrawInputBox()
+        {
+            float textHeight = Mathf.Max(InputMinHeight, _inputStyle.CalcHeight(new GUIContent(_input), _inputWidth));
+            float viewHeight = Mathf.Min(textHeight, InputMaxHeight);
+            _inputScroll = EditorGUILayout.BeginScrollView(_inputScroll, GUILayout.Height(viewHeight));
+            GUI.SetNextControlName("ClaudeInput");
+            // GUILayout, not EditorGUILayout: it exposes its TextEditor, which Shift+Enter needs.
+            _input = GUILayout.TextArea(_input, _inputStyle, GUILayout.Height(textHeight), GUILayout.ExpandWidth(true));
+            if (Event.current.type == EventType.Repaint)
+            {
+                var rect = GUILayoutUtility.GetLastRect();
+                if (!Mathf.Approximately(_inputWidth, rect.width)) { _inputWidth = rect.width; Repaint(); }
+                if (GUI.GetNameOfFocusedControl() == "ClaudeInput") FollowCursor(rect, viewHeight);
+            }
+            EditorGUILayout.EndScrollView();
+        }
+
+        // Only when typing or moving the cursor, so scrolling by hand still works.
+        void FollowCursor(Rect rect, float viewHeight)
+        {
+            var editor = (TextEditor)GUIUtility.GetStateObject(typeof(TextEditor), GUIUtility.keyboardControl);
+            if (editor.cursorIndex == _inputCursor && _input.Length == _inputLength) return;
+            _inputCursor = editor.cursorIndex;
+            _inputLength = _input.Length;
+
+            float top = _inputStyle.GetCursorPixelPosition(rect, new GUIContent(_input), _inputCursor).y - rect.y;
+            float bottom = top + _inputStyle.lineHeight + _inputStyle.padding.bottom;
+            if (top < _inputScroll.y) _inputScroll.y = top;
+            else if (bottom > _inputScroll.y + viewHeight) _inputScroll.y = bottom - viewHeight;
+            Repaint();
+        }
+
         void DrawInput()
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                GUI.SetNextControlName("ClaudeInput");
-                _input = EditorGUILayout.TextArea(_input, EditorStyles.textArea, GUILayout.MinHeight(40), GUILayout.ExpandWidth(true));
+                DrawInputBox();
                 using (new EditorGUILayout.VerticalScope(GUILayout.Width(60)))
                 {
                     if (Busy)
@@ -476,15 +545,24 @@ namespace Conjinn.UI
             GUILayout.Label("Enter to send · Shift+Enter for a new line", EditorStyles.centeredGreyMiniLabel);
         }
 
+        /// <summary>Enter sends; Shift+Enter starts a new line at the cursor.</summary>
         void HandleEnterKey()
         {
             var e = Event.current;
-            if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && !e.shift
-                && GUI.GetNameOfFocusedControl() == "ClaudeInput")
+            if (e.type != EventType.KeyDown || GUI.GetNameOfFocusedControl() != "ClaudeInput") return;
+
+            if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
             {
                 e.Use();
-                Send();
+                if (!e.shift) { Send(); return; }
+                var editor = (TextEditor)GUIUtility.GetStateObject(typeof(TextEditor), GUIUtility.keyboardControl);
+                editor.ReplaceSelection("\n");
+                _input = editor.text;
+                Repaint();
             }
+            // Enter arrives a second time as a typed character; swallow it so it can't add another line.
+            else if (e.keyCode == KeyCode.None && (e.character == '\n' || e.character == '\r' || e.character == 3))
+                e.Use();
         }
 
         /// <summary>Very small Markdown subset for IMGUI rich text: **bold**, `code`, # headings.</summary>

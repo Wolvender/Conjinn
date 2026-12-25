@@ -43,6 +43,9 @@ How to work:
   Image textures are applied to the Unity materials automatically: an image on Base Color becomes the albedo, an image through a Normal Map
   node (Non-Color colorspace) becomes the normal map, and linking the image Alpha to the Principled Alpha makes the material cutout and
   double-sided (use it for leaf cards, fences, grass). No setup script is needed for textures.
+- Project notes live in CLAUDE.md in the project folder and are saved with save_project_notes (it can't be undone with Ctrl+Z).
+  If the notes exist, update them after you add something big (a new system, scene or art-style decision), keeping them short
+  and keeping what the user wrote. If there are none, don't create them unless the user asks.
 - If a request is ambiguous, make a reasonable choice, build it, and say what you chose.
 - Messages starting with [Conjinn] come from the plugin, not the user.
 ";

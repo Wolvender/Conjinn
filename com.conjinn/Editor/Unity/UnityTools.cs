@@ -151,6 +151,12 @@ namespace Conjinn
                     return lines.Count > 0 ? string.Join("\n", lines) : "The console is empty.";
                 }));
 
+            add(Sync("save_project_notes",
+                "Save the project notes (CLAUDE.md in the project root), which you read at the start of every chat. " +
+                "Pass the whole file. To update existing notes, Read them first and keep what is already there.",
+                Obj(new JObject { ["contents"] = Str("Full Markdown text of the notes.") }, "contents"),
+                SaveProjectNotes));
+
             add(Sync("save_scene",
                 "Save the open scene(s).",
                 Obj(new JObject()),
@@ -530,6 +536,45 @@ namespace Conjinn
                        (queued ? "\nQueued components will be attached when this turn ends." : "");
             }
             return $"{errors.Count} compiler error(s):\n" + string.Join("\n", errors.Take(20));
+        }
+
+        // ---------------- project notes ----------------
+
+        // Marks notes that Conjinn wrote. Anyone else's CLAUDE.md is only replaced after the user says yes.
+        const string NotesMarker = "<!-- Project notes created with Conjinn -->";
+
+        static string ProjectRoot => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        static string NotesPath => Path.Combine(ProjectRoot, "CLAUDE.md");
+
+        /// <summary>True if Claude Code already has a notes file for this project.</summary>
+        internal static bool HasProjectNotes =>
+            File.Exists(NotesPath) || File.Exists(Path.Combine(ProjectRoot, ".claude", "CLAUDE.md"));
+
+        static string SaveProjectNotes(JObject args)
+        {
+            var contents = ((string)args["contents"])?.Trim();
+            if (string.IsNullOrEmpty(contents)) throw new ToolException("The notes are empty; nothing was saved.");
+            if (!contents.Contains(NotesMarker)) contents = NotesMarker + "\n" + contents;
+
+            bool existed = File.Exists(NotesPath);
+            if (existed)
+            {
+                var old = File.ReadAllText(NotesPath);
+                if (!old.Contains(NotesMarker) && !EditorUtility.DisplayDialog("Replace CLAUDE.md?",
+                        "This project already has a CLAUDE.md that Conjinn didn't create. Replace it with Claude's new version?",
+                        "Replace", "Keep mine"))
+                    throw new ToolException("The user chose to keep their own CLAUDE.md. Nothing was saved; don't try again.");
+
+                // Not covered by Unity's Undo, so keep the previous version.
+                var backupDir = Path.Combine(ProjectRoot, "Library", "Conjinn");
+                Directory.CreateDirectory(backupDir);
+                File.Copy(NotesPath, Path.Combine(backupDir, "CLAUDE.md.bak"), true);
+            }
+
+            File.WriteAllText(NotesPath, contents + "\n", new UTF8Encoding(false));
+            return existed
+                ? "Updated the project notes (CLAUDE.md). The previous version is in Library/Conjinn/CLAUDE.md.bak."
+                : "Created the project notes (CLAUDE.md in the project folder).";
         }
 
         // ---------------- helpers ----------------
