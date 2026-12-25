@@ -1,6 +1,6 @@
 {
   "name": "com.conjinn",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "displayName": "Conjinn",
   "description": "Chat with Claude inside the Unity Editor. Claude builds your scene live — GameObjects, components, materials and scripts — using your own Claude Code installation. Every change is undoable.",
   "unity": "2022.3",

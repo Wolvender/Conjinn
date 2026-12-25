@@ -158,7 +158,7 @@ namespace Conjinn.Mcp
                         {
                             ["protocolVersion"] = (string)p?["protocolVersion"] ?? "2025-06-18",
                             ["capabilities"] = new JObject { ["tools"] = new JObject() },
-                            ["serverInfo"] = new JObject { ["name"] = "unity", ["version"] = "0.1.0" },
+                            ["serverInfo"] = new JObject { ["name"] = "unity", ["version"] = "0.2.0" },
                             ["instructions"] = "Tools that read and change the open Unity Editor scene and project.",
                         });
                     case "ping":
